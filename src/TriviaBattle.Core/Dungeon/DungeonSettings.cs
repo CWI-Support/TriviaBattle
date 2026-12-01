@@ -58,10 +58,11 @@ public sealed class DungeonSettings
     // allow for it. 0 = no beat (the next question at once).
 
     /// <summary>
-    /// The opening, after the intro's countdown: the dungeon fades in, the hero runs into the first room and the first
-    /// monster makes its entrance, then the first question comes up. The clock waits for it (it's not paid time).
+    /// The opening, after the intro's countdown: the dungeon fades in, the heroes run in, then on to the first room (its
+    /// monsters come into view as they get there), FIGHT!, then the first question comes up. The clock waits for it (it's
+    /// not paid time). The screens' moments fit this length (js/battle3d/beats.js, css/dungeon-battle.css).
     /// </summary>
-    public double OpeningBeatSeconds { get; set; } = 3.5;
+    public double OpeningBeatSeconds { get; set; } = 4.3;
 
     public double HitBeatSeconds { get; set; } = 1.5;
     public double HurtBeatSeconds { get; set; } = 1.7;

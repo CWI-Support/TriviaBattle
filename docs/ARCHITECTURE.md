@@ -476,10 +476,12 @@ The rules:
   That kill (`DealtHit.RoomCleared`, with no boss or mini game ahead) gets the longer `RoomBeatSeconds` (3 s): the
   walk (`DungeonBattle.walks`), where the hero runs on and the dungeon scrolls past until the next room's monsters
   are in front, so the question comes back with the new fight already there.
-  The game opens with one too (`OpeningBeatSeconds`, 3.5 s; beat `enter`): when Playing starts every first question
-  waits for it (`MatchEngine.OpeningFrom`/`OpeningEndsAt`) while the station comes up out of the countdown's dark, the
-  hero runs into the first room and the first monster makes its entrance (`DungeonBattle.opening`, 3D:
-  `showOpening` in `js/battle3d/beats.js`), then FIGHT!. Unlike the other beats the clock waits for it (exactly its
+  The game opens with one too (`OpeningBeatSeconds`, 4.3 s; beat `enter`): when Playing starts every first question
+  waits for it (`MatchEngine.OpeningFrom`/`OpeningEndsAt`) while the station comes up out of the countdown's dark on an
+  empty stretch of corridor, the heroes run in, then run on to the first room, the walk's moves: the corridor scrolls
+  and the first room's monsters come in with it, standing where they'll fight (`DungeonBattle.opening`, 3D:
+  `showOpening` and `openingWalkAt` in `js/battle3d/beats.js`), then FIGHT!. During the intro the station loads the
+  models the opening needs (`Battle3D.preload`), so nothing pops in partway through it. Unlike the other beats the clock waits for it (exactly its
   share of each tick: `MatchEngine.OpeningShare`), so it costs no paid time. Tests have it off unless they pass `opening: true`.
 
 New dungeon rules (time, power-ups, revives) belong in `DungeonRun`, not in `MatchEngine`.

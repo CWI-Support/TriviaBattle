@@ -134,8 +134,12 @@
 
 /* ---------- The question, hanging from the nameplate on two chains ---------- */
 
+/* It never shrinks below its words (flex: none): with a min-height set, the column would squeeze it down to that
+   when the screen's full, the words spilling out over its edges, and UI.fitToScreen wouldn't see it (the scroll
+   itself would still fit). At its full size it pushes the room's gap down instead, and the fit shrinks the text. */
 .dg-station.is-encounter .dg-scroll {
     position: relative;
+    flex: none;
     width: 92%;
     margin: 1.6vh auto 0;
     min-height: 9vh;

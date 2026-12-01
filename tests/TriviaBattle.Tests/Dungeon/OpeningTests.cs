@@ -4,11 +4,12 @@ using TriviaBattle.Core.Snapshots;
 
 namespace TriviaBattle.Tests.Dungeon;
 
-// The opening: after the intro's countdown the hero runs into the first room (a beat, "enter", 3.5 s by default) before
-// the first question comes up, and the clock waits for it.
+// The opening: after the intro's countdown the hero runs in, then on to the first room (a beat, "enter", 4.3 s by default)
+// before the first question comes up, and the clock waits for it.
 public class OpeningTests
 {
-    private const double Opening = 3.5;
+    private const double Opening = 4.3;
+    private static readonly TimeSpan OpeningLength = TimeSpan.FromSeconds(Opening); // as the engine adds it (AddSeconds rounds differently)
 
     private static TestMatch Solo(GameModeKind mode = GameModeKind.FreeForAll, IReadOnlyList<string>? stations = null)
     {
@@ -26,13 +27,13 @@ public class OpeningTests
     {
         var match = Solo();
 
-        Assert.Equal(match.Now.AddSeconds(Opening), match.StreamOf("A1").CurrentShownAt);
+        Assert.Equal((match.Now + OpeningLength), match.StreamOf("A1").CurrentShownAt);
         var beat = BeatOf(match)!;
         Assert.Equal("enter", beat.Kind);
         Assert.Equal(match.Now.ToUnixTimeMilliseconds(), beat.StartedAtMs);
-        Assert.Equal(match.Now.AddSeconds(Opening).ToUnixTimeMilliseconds(), beat.EndsAtMs);
+        Assert.Equal((match.Now + OpeningLength).ToUnixTimeMilliseconds(), beat.EndsAtMs);
         // The monster's hourglass starts with the question, not before.
-        Assert.Equal(match.Now.AddSeconds(Opening), match.AdventurerOf("A1").AttackStartedAt);
+        Assert.Equal((match.Now + OpeningLength), match.AdventurerOf("A1").AttackStartedAt);
     }
 
     [Fact]

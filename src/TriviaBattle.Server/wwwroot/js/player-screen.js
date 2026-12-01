@@ -146,6 +146,8 @@ function render(state) {
     // The 3D fight, once it has loaded; none outside the fight (after a game its photos are gone from the server).
     if (fighting) window.Battle3D?.show({ match, you, color: state.station.color, colors: stationColors(state) });
     else window.Battle3D?.show(null);
+    // During a Dungeon game's intro, its heroes and first monsters load, ready for the opening.
+    if (match?.format === 'Dungeon' && match.phase === 'Intro' && you?.delve) window.Battle3D?.preload({ match, you });
 
     // A battle beat is playing: the next question appears when it ends, so redraw then.
     clearTimeout(beatTimer);

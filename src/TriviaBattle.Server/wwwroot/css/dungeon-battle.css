@@ -835,11 +835,12 @@
 .dg-battle .dg-actor.is-foe.is-arriving { animation: dg-foe-walk-in 1400ms ease-in-out calc(var(--t0) + 1150ms) both; }
 @keyframes dg-foe-walk-in { from { transform: translateX(110vmin); } }
 
-/* The game's opening (beat 'enter', 3.5 s after the intro's countdown: DungeonSettings.OpeningBeatSeconds; the 3D's
-   moments are in js/battle3d/beats.js, showOpening): 0-700 the dark the countdown ended on lifts; 200-1700 your knight
-   runs in from off the left (in 3D: runs, then hops into its spot); 900 the first monster comes in from the right (in
-   3D: its own entrance); 1100 FLOOR 1 and the depth's name rise over them and go by 2400; 2300 FIGHT!, gone by 3200,
-   and the question at 3500. No shutter: the dark is the way in. */
+/* The game's opening (beat 'enter', 4.3 s after the intro's countdown: DungeonSettings.OpeningBeatSeconds; the 3D's
+   moments are in js/battle3d/beats.js, showOpening), in two moves: 0-700 the dark the countdown ended on lifts on an
+   empty room; 200-1450 your knight runs in from off the left (in 3D: runs, then hops into its spot); 900 FLOOR 1 and
+   the depth's name rise over it and go by 2200; 1900-3300 it runs on to the first room, the walk's moves (below: the
+   dungeon scrolls past and the first monster comes in from the right with it, standing where it'll fight); 3250
+   FIGHT!, gone by 4150, and the question at 4300. No shutter: the dark is the way in. */
 .dg-battle.is-enter { animation: dg-battle-out 200ms ease-in calc(var(--t1) - 200ms) forwards; }
 .dg-opening-dark {
     position: absolute;
@@ -850,11 +851,16 @@
     animation: dg-opening-dark 700ms ease-in var(--t0) both;
 }
 @keyframes dg-opening-dark { from { opacity: 1; } to { opacity: 0; } }
-.is-enter .dg-actor.is-hero { animation: dg-opening-run-in 1500ms cubic-bezier(0.25, 0.6, 0.3, 1) calc(var(--t0) + 200ms) both; }
-.is-enter .dg-actor.is-hero .dg-actor-sprite { animation: dg-bob 0.24s steps(2) calc(var(--t0) + 200ms) 6; }
+.is-enter .dg-actor.is-hero { animation: dg-opening-run-in 1250ms cubic-bezier(0.25, 0.6, 0.3, 1) calc(var(--t0) + 200ms) both; }
 @keyframes dg-opening-run-in { from { transform: translateX(-90vmin); } }
-.is-enter .dg-actor.is-foe { animation: dg-opening-foe-in 900ms ease-out calc(var(--t0) + 900ms) both; }
-@keyframes dg-opening-foe-in { from { transform: translateX(110vmin); } }
+/* Bobbing as it runs in, and again as it runs on (the second is the one showing once it starts). */
+.is-enter .dg-actor.is-hero .dg-actor-sprite {
+    animation: dg-bob 0.24s steps(2) calc(var(--t0) + 200ms) 5, dg-bob 0.24s steps(2) calc(var(--t0) + 1900ms) 6;
+}
+.is-enter .dg-room { animation: dg-walk-bricks 1400ms ease-in-out calc(var(--t0) + 1900ms) both; }
+.is-enter .dg-room-floor { animation: dg-walk-floor 1400ms ease-in-out calc(var(--t0) + 1900ms) both; }
+.is-enter .dg-torch { animation: dg-walk-torch 1400ms ease-in-out calc(var(--t0) + 1900ms) both; }
+.is-enter .dg-actor.is-foe { animation: dg-foe-walk-in 1400ms ease-in-out calc(var(--t0) + 1900ms) both; }
 .dg-opening-title {
     position: absolute;
     left: 0;
@@ -862,7 +868,7 @@
     top: 6%;
     z-index: 3;
     text-align: center;
-    animation: dg-opening-title 1300ms ease-out calc(var(--t0) + 1100ms) both;
+    animation: dg-opening-title 1300ms ease-out calc(var(--t0) + 900ms) both;
 }
 .dg-opening-floor {
     font-family: var(--dg-font-pixel);
@@ -880,4 +886,4 @@
     80% { opacity: 1; transform: none; }
     100% { opacity: 0; transform: translateY(-2vh); }
 }
-.is-enter .dg-stamp.is-late { animation-delay: calc(var(--t0) + 2300ms); }
+.is-enter .dg-stamp.is-late { animation-delay: calc(var(--t0) + 3250ms); }

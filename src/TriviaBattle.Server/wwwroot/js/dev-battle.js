@@ -66,8 +66,8 @@
 // Affixes (deeper down): armored (a slow hit on an Armored monster does half), vampire (a Vampiric monster drinks its hit);
 // ?affix=Speedy (Armored, Vampiric): the monster in front has that affix (its badge, its hint, its tint in 3D).
 // out: downed on the last life (OUT!; the plate's hearts all dark).
-// opening: the game's opening after the intro (out of the dark, the hero runs into the first room, FIGHT!); ?next=skeleton
-// (rat, slime, bat, goblin) for another first monster's entrance.
+// opening: the game's opening after the intro (out of the dark, the hero runs in, then on to the first room, FIGHT!);
+// ?next=skeleton (rat, slime, bat, goblin) for another first monster; &foes=3 for a pack there.
 //   /dev/battle?kind=hit&charge=2&at=1600   any kind against the boss, and the question after it with the
 //                                    boss's charge at that step (0-based, of 3; 2 = full charge)
 
@@ -80,7 +80,7 @@ const LONG_QUESTION = {
     text: 'In the 1985 film Back to the Future, what speed in miles per hour does the DeLorean have to reach before it travels through time?',
     answers: ['Eighty-eight miles per hour', 'One hundred and twenty-one', 'Sixty-six, like the highway', 'It depends entirely on how much plutonium the flux capacitor gets'],
 };
-const BEAT_MS = { out: 1700, kill: 2000, roomclear: 3000, teamkill: 2000, loot: 2000, poisonkill: 2000, floor: 3000, boss: 5000, hurt: 1700, slow: 1700, downed: 1700, blocked: 1700, charged: 1700, reward: 4000, rewarded: 2800, runelock: 9000, runeecho: 9000, chestshuffle: 10000, 'chestshuffle-found': 8000, 'chestshuffle-lost': 3600, ringpuzzle: 9000, 'ringpuzzle-solved': 5000, 'ringpuzzle-won': 4600, tuner: 12000, 'tuner-won': 3600, popquiz: 9000, 'popquiz-wrong': 4000, 'popquiz-won': 4600, hotpotato: 10000, 'hotpotato-wait': 5000, 'hotpotato-boom': 3600, 'hotpotato-blasted': 3600, fork: 10000, 'fork-party': 10000, 'fork-open': 4000, treasure: 14000, 'treasure-wrong': 4000, 'treasure-won': 4600, trap: 9000, 'trap-miss': 4000, 'trap-won': 4200, bossentrance: 3720, highstakes: 12000, 'highstakes-bet': 8000, 'highstakes-won': 4600, 'highstakes-lost': 3600, 'highstakes-passed': 3600, mirror: 1700, vampire: 1700, opening: 3500, 'runelock-won': 3600, 'runelock-lost': 3600 }; // others (hits) 1500
+const BEAT_MS = { out: 1700, kill: 2000, roomclear: 3000, teamkill: 2000, loot: 2000, poisonkill: 2000, floor: 3000, boss: 5000, hurt: 1700, slow: 1700, downed: 1700, blocked: 1700, charged: 1700, reward: 4000, rewarded: 2800, runelock: 9000, runeecho: 9000, chestshuffle: 10000, 'chestshuffle-found': 8000, 'chestshuffle-lost': 3600, ringpuzzle: 9000, 'ringpuzzle-solved': 5000, 'ringpuzzle-won': 4600, tuner: 12000, 'tuner-won': 3600, popquiz: 9000, 'popquiz-wrong': 4000, 'popquiz-won': 4600, hotpotato: 10000, 'hotpotato-wait': 5000, 'hotpotato-boom': 3600, 'hotpotato-blasted': 3600, fork: 10000, 'fork-party': 10000, 'fork-open': 4000, treasure: 14000, 'treasure-wrong': 4000, 'treasure-won': 4600, trap: 9000, 'trap-miss': 4000, 'trap-won': 4200, bossentrance: 3720, highstakes: 12000, 'highstakes-bet': 8000, 'highstakes-won': 4600, 'highstakes-lost': 3600, 'highstakes-passed': 3600, mirror: 1700, vampire: 1700, opening: 4300, 'runelock-won': 3600, 'runelock-lost': 3600 }; // others (hits) 1500
 const BOSS_KINDS = ['charged', 'stagger', 'bossentrance'];  // fought against the boss (so is any kind with ?charge=)
 const BOSS_CHARGE_STEPS = 3;                // the server's default (Game:Dungeon:BossChargeSteps)
 const QUESTION_MS = 1500; // the question shown between two beats in the loop

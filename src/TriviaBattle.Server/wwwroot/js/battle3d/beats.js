@@ -11,8 +11,9 @@
 //           2900 and the boss leaps in (showBossEntrance, below)
 //   hurt    0 the monster lunges, 240 it strikes; the knight reels
 //   downed  the hurt, then 640 the knight falls (and stays down)
-//   enter   the opening, after the intro's countdown (3.5 s): 200-1300 the hero runs in from off the left, hops into
-//           its spot and lands at 1700; 900 the first monster makes its entrance (showOpening, below)
+//   enter   the opening, after the intro's countdown (4.3 s): 200-1100 the hero runs into an empty room from off the
+//           left, hops into its spot and lands at 1450; 1900-3300 it runs on to the first room, which comes in with
+//           its monsters like the walk below (showOpening, below)
 // The hero classes' moments, on the same clock:
 //   splash  (Wizard) 70 a spell leaves the hero for each waiting monster, 190 it lands with the blow: they
 //           flinch; one it killed goes down at 720 and bursts at 1000, with the one in front
@@ -395,23 +396,28 @@ export function bossEntersAt(actor) {
 
 // ---------------------------------------------------------------- The opening
 
-// The opening (beat 'enter', 3.5 s after the intro's countdown: DungeonSettings.OpeningBeatSeconds; css/dungeon-battle.css
-// times the HTML over it to the same moments): 0-700 the dark lifts, the camera pushing in from wide meanwhile;
-// 200-1300 the hero runs in from off the left, then 1300-1700 hops the last stretch into its spot and lands ready;
-// 900 the first monster makes its entrance (showEntrance); 1100 FLOOR 1, 2300 FIGHT!; the question at 3500.
-export const OPENING_RUN_FROM = 200;
-const OPENING_HOP_FROM = 1300;
-const OPENING_LANDS = 1700;
+// The opening (beat 'enter', 4.3 s after the intro's countdown: DungeonSettings.OpeningBeatSeconds; css/dungeon-battle.css
+// times the HTML over it to the same moments), in two moves: the heroes come in, then they go to the first monster.
+// 0-700 the dark lifts on an empty stretch of corridor, the camera pushing in from wide meanwhile; 200-1100 the hero
+// runs in from off the left, then 1100-1450 hops the last stretch into its spot and lands ready; 900 FLOOR 1 and the
+// depth's name; 1900-3300 it runs on to the first room, the walk to the next room's moves (the corridor scrolls past
+// by one stretch, ROOM_LENGTH, and the first room's monsters come in with it, standing where they'll fight:
+// battle3d.js moves them, openingWalkAt says how far along); 3250 FIGHT!; the question at 4300.
+const OPENING_RUN_FROM = 200;
+const OPENING_HOP_FROM = 1100;
+const OPENING_LANDS = 1450;
+const OPENING_WALK_FROM = 1900;
+const OPENING_WALK_TO = 3300;
 const OPENING_FROM_X = 4.2;    // how far left of their spot heroes start (out of the shot)
 const OPENING_HOP_X = 0.9;     // the hop's share of that, at the end
 const OPENING_HOP_HEIGHT = 0.55;
-const OPENING_FOE_FROM = 900;
 const OPENING_PULL = 0.35;     // the camera starts this much further back...
 const OPENING_PUSH_MS = 1800;  // ...and pushes in over this long
 
 /**
  * A hero in the opening (yours, or a teammate's in js/battle3d/others.js), ms into it: { dx (how far left of their
- * spot), lift, squash, pose }. The run clip while running and in the air, blending into the idle as they land.
+ * spot), lift, squash, pose }. The run clip while running and in the air, blending into the idle as they land, then
+ * running on the spot again for the walk to the first room (walkPose).
  */
 export function openingPose(spec, ms, idle) {
     const runFor = OPENING_HOP_FROM - OPENING_RUN_FROM;
@@ -426,17 +432,18 @@ export function openingPose(spec, ms, idle) {
         return { dx: -OPENING_HOP_X * (1 - p), lift: OPENING_HOP_HEIGHT * Math.sin(Math.PI * p), squash: -0.08 * Math.sin(Math.PI * p), pose: run };
     }
     const landed = ms - OPENING_LANDS;
+    const walking = walkPose(spec, ms, idle, OPENING_WALK_FROM, OPENING_WALK_TO);
     return {
         dx: 0, lift: 0,
         squash: 0.22 * Math.exp(-landed / 90) * Math.cos(landed / 45),
-        pose: spec.run && landed < 250 ? { ...idle, from: run, fade: landed / 250 } : idle,
+        pose: walking ?? (spec.run && landed < 250 ? { ...idle, from: run, fade: landed / 250 } : idle),
     };
 }
 
 /**
- * One frame of the opening: the hero runs and hops in, the first monster makes its entrance (from before it starts:
- * its first frame, which has it out of the shot or out of sight), the waiting pack stands in the room. Returns the
- * camera's lean, with travel: true while the monster moves sideways.
+ * One frame of the opening: the hero runs and hops in, then runs on to the first room. The first room's monsters
+ * (the one in front, foe, null while it's still loading, and the pack behind it) only stand in their spots here:
+ * battle3d.js keeps them a stretch of corridor away until the walk brings them in. Returns the camera's lean.
  */
 export function showOpening(ms, cast) {
     const { hero, foe, fx, stage, homes, seconds } = cast;
@@ -444,25 +451,27 @@ export function showOpening(ms, cast) {
     stage.shake.set(0, 0);
     const { dx, lift, squash, pose } = openingPose(hero.spec, ms, { clip: hero.spec.idle, time: seconds });
     hero.apply({ x: homes.hero + dx, lift, squash, ...pose });
-    // A little dust as the hero lands (before the monster's entrance: its own dust, climbing out of the ground, wins).
+    // A little dust as the hero lands.
     const feet = hero.chest();
     feet.y = 0.2;
     fx.showSlamDust(feet, (ms - OPENING_LANDS) / 1000, 5);
-    // The monster isn't in the room until its entrance starts (the first frame of one can be in the shot: a bat hanging
-    // in the corner, a skeleton's dust).
-    let lean = { zoom: 1, focus: 0, travel: false };
-    if (ms >= OPENING_FOE_FROM) lean = showEntrance(foe, ms - OPENING_FOE_FROM, cast);
-    else foe.root.visible = false;
+    if (foe) showWalkIn(foe, cast);
     showPack(cast, null, 0);
-    return { zoom: lean.zoom * (1 + OPENING_PULL * (1 - easeInOut(Math.min(1, ms / OPENING_PUSH_MS)))), focus: lean.focus, travel: lean.travel && ms > OPENING_FOE_FROM };
+    return { zoom: 1 + OPENING_PULL * (1 - easeInOut(Math.min(1, ms / OPENING_PUSH_MS))), focus: 0 };
 }
 
 /**
  * How far along the walk to the next room is at this moment of the beat: 0 until it starts, then eased up to 1
- * (there). The corridor has scrolled ROOM_LENGTH times this, and the next room is that much nearer.
+ * (there). The corridor has scrolled ROOM_LENGTH times this, and the next room is that much nearer. The opening's
+ * walk to the first room has its own moments (openingWalkAt).
  */
-export function walkAt(ms) {
-    return easeInOut(Math.min(1, Math.max(0, (ms - WALK_FROM) / (WALK_TO - WALK_FROM))));
+export function walkAt(ms, from = WALK_FROM, to = WALK_TO) {
+    return easeInOut(Math.min(1, Math.max(0, (ms - from) / (to - from))));
+}
+
+/** How far along the opening's walk to the first room is (walkAt, on the opening's moments). */
+export function openingWalkAt(ms) {
+    return walkAt(ms, OPENING_WALK_FROM, OPENING_WALK_TO);
 }
 
 /** The next room's first monster during the walk: standing in its spot, idling (battle3d.js slides it in with the room). */
@@ -473,13 +482,14 @@ export function showWalkIn(actor, { homes, seconds }) {
 /**
  * A hero's pose on the walk (yours, or a teammate's in js/battle3d/others.js): blending into the run as it starts,
  * running in place while the corridor scrolls, and back into the idle as they get there. Null when it isn't on.
+ * from/to: when the walk starts and gets there (the opening's walk to the first room has its own).
  */
-export function walkPose(spec, ms, idle) {
-    if (!spec.run || ms < WALK_FROM - 120 || ms > WALK_TO + 250) return null;
-    const run = { clip: spec.run, time: (ms - WALK_FROM) / 1000 };
-    if (ms < WALK_FROM + 80) return { ...run, from: idle, fade: (ms - (WALK_FROM - 120)) / 200 };
-    if (ms < WALK_TO) return run;
-    return { ...idle, from: run, fade: (ms - WALK_TO) / 250 };
+export function walkPose(spec, ms, idle, from = WALK_FROM, to = WALK_TO) {
+    if (!spec.run || ms < from - 120 || ms > to + 250) return null;
+    const run = { clip: spec.run, time: (ms - from) / 1000 };
+    if (ms < from + 80) return { ...run, from: idle, fade: (ms - (from - 120)) / 200 };
+    if (ms < to) return run;
+    return { ...idle, from: run, fade: (ms - to) / 250 };
 }
 
 /** A monster arriving: it falls from above and lands with a squash. ms: since it arrived (null: it was just there). */

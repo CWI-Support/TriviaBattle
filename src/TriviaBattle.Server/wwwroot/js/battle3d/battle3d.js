@@ -13,15 +13,16 @@
 //   Battle3D.start(container, clock, { still })   once; clock() = the server's time now (ms); still: a picture frozen at a
 //                                    moment (/dev/battle?at=), so monsters are simply there (no entrance stuck at its start)
 //   Battle3D.show({ match, you, color, colors }) after every redraw (colors: each station's colour, by id)
+//   Battle3D.preload({ match, you })  during the game's intro: loads the models its opening needs
 //   HeroPortrait.render(faceUrl, color, options)  a hero (wearing a hero photo's face) as a canvas (js/battle3d/portrait.js)
 
 import * as THREE from 'three';
-import { Stage } from './stage.js';
+import { Stage, loadModel } from './stage.js';
 import { Actor } from './actor.js';
 import { Effects } from './effects.js';
-import { showBeat, showIdle, showOpening, showWalkIn, showBossEntrance, bossEntersAt, entranceLength, walkAt, mix, easeInOut, BOSS_LANDS, heroFaceIn } from './beats.js';
+import { showBeat, showIdle, showOpening, showWalkIn, showBossEntrance, bossEntersAt, entranceLength, walkAt, openingWalkAt, mix, easeInOut, BOSS_LANDS, heroFaceIn } from './beats.js';
 import { blinking, blinkSeed } from './expressions.js';
-import { ROOM_LENGTH } from './models.js';
+import { ROOM_LENGTH, MODELS } from './models.js';
 import { heroPortrait, heroSheet } from './portrait.js';
 import { Others } from './others.js';
 import { Pack, PACK_MAX } from './pack.js';
@@ -101,6 +102,18 @@ class Battle {
     }
 
     /**
+     * The game's intro (before the fight is shown): loads the models its opening needs, so they're there as the dark
+     * lifts rather than popping in partway through it: the players' heroes and the first room's monsters. Each model
+     * loads once (stage.js's loadModel); the opening's Actor.create then only copies it.
+     */
+    preload({ match, you }) {
+        const keys = [...(match.players || []).map(p => p.hero), ...(you.delve?.foes || []).map(f => f.sprite), you.delve?.monster?.sprite];
+        for (const key of new Set(keys)) {
+            if (MODELS[key]?.file) loadModel(MODELS[key].file).catch(() => {}); // didn't load: the opening asks again
+        }
+    }
+
+    /**
      * A new game on this station (the page stays open for days of them): forget what the last one was in the middle
      * of, so none of it plays here (an entrance it never got to show, a death it was waiting for, its room).
      */
@@ -149,7 +162,7 @@ class Battle {
 
         // It makes its entrance the first time you see it (frame: once the question's shot is up). The first monster
         // too when the game has just started; opening the screen mid-fight, it's simply there. The game's opening
-        // (beat 'enter') plays the first one's entrance itself.
+        // (beat 'enter') has none: the first one comes in with the room, on the walk to it.
         const opening = you.beat?.kind === 'enter';
         const enters = !this.still && !opening && (!!this.foe || (you.question?.shownAtMs ?? 0) > now - FRESH_MS);
         this.foeLoadingKey = key;
@@ -311,32 +324,34 @@ class Battle {
         } else if (you?.delve) {
             const beat = you.beat;
             const playing = !!beat && now >= beat.startedAtMs && now < beat.endsAtMs;
-            // The walk to the next room (a kill that emptied this one): how far along it is, 0 to 1.
+            // The game's opening: the heroes run in, then on to the first room (the walk below, with no room behind them).
+            const opening = playing && beat.kind === 'enter';
+            // The walk to the next room (a kill that emptied this one, or the opening's to the first): how far along, 0 to 1.
             const arrival = this.arrivalOf(you, playing);
             this.prepareArrival(arrival);
-            const walk = arrival && !arrival.boss ? walkAt(now - beat.startedAtMs) : 0;
+            const walk = opening ? openingWalkAt(now - beat.startedAtMs) : arrival && !arrival.boss ? walkAt(now - beat.startedAtMs) : 0;
             const arriving = walk > 0 && !!this.arrival?.actor;   // the next room is coming into view
             const { wanted, stepUp } = this.packView(you, playing, arriving);
             this.wantFoe(you, now, playing, this.frontDied(you, now, playing));  // before the pack lets go of the one stepping up
             if (this.arrival && !(playing && this.arrival.beat === beat.startedAtMs)) this.dropArrival(); // its beat ended without it
-            this.pack.sync(wanted, now, { dropIn: !arriving }); // the next room's pack walks in with it, it doesn't fall in
+            this.pack.sync(wanted, now, { dropIn: !arriving && !opening }); // a room walked into comes in with the corridor: nobody falls in
             this.stage.scrollRoom(-ROOM_LENGTH * walk);
-            // The opening while one of the two is still loading (the first game after the page opened): neither shows
-            // yet, rather than one standing at home and then jumping to where its run-in starts.
-            if (playing && beat.kind === 'enter' && !(this.hero && this.foe)) {
-                if (this.hero) this.hero.root.visible = false;
+            // The opening while your hero is still loading (the first game after the page opened, if the intro didn't have
+            // long enough: preload): nothing shows yet, rather than the first room's monsters standing there before the walk.
+            if (opening && !this.hero) {
                 if (this.foe) this.foe.root.visible = false;
+                for (const member of this.pack.standing(now)) member.actor.root.visible = false;
             }
-            if (this.hero && this.foe) {
+            // The opening needs only your hero: the first room's monster comes in with the walk, once it has loaded.
+            if (this.hero && (this.foe || opening)) {
                 const cast = {
                     hero: this.hero, foe: this.foe, fx: this.fx, stage: this.stage, homes: HOMES, seconds: now / 1000,
                     front: FOE_HOME, pack: this.pack.standing(now), foePoison: this.foePoison(you, playing),
                     foeAffix: this.foeAffix(you, playing),
                 };
-                if (playing && beat.kind === 'enter') {
-                    // The game's opening: the hero runs in and the first monster makes its entrance.
+                if (opening) {
                     lean = showOpening(now - beat.startedAtMs, cast);
-                    this.foeTravel = !!lean.travel;
+                    this.foeTravel = false;
                 } else if (playing && beat.entrance) {
                     // The boss's entrance on its own, after a fork's room: the knight waits in the empty room (whoever was
                     // in front is gone) until the curtain lifts and the boss leaps in (showBoss), shocked as it lands.
@@ -364,12 +379,14 @@ class Battle {
                     });
                     this.foeTravel = !!lean.travel;
                 }
-                if (arriving) {
-                    // The next room's monsters stand in their spots, still as far off as the corridor has left to scroll.
+                if (arriving || opening) {
+                    // The next room's monsters (in the opening, the first room's) stand in their spots, still as far off as
+                    // the corridor has left to scroll: out of the shot until the walk brings them in.
                     const ahead = ROOM_LENGTH * (1 - walk);
-                    if (!this.arrival.actor.root.parent) this.place(this.arrival.actor, FOE_HOME);
-                    showWalkIn(this.arrival.actor, cast);
-                    this.arrival.actor.root.position.x += ahead;
+                    const coming = opening ? this.foe : this.arrival.actor;
+                    if (arriving && !coming.root.parent) this.place(coming, FOE_HOME);
+                    if (arriving) showWalkIn(coming, cast); // (the opening's monster is posed by showOpening)
+                    if (coming) coming.root.position.x += ahead;
                     for (const member of this.pack.standing(now)) member.actor.root.position.x += ahead;
                 }
                 this.stepUp(now);
@@ -646,5 +663,8 @@ window.Battle3D = {
     },
     show(view) {
         battle?.show(view);
+    },
+    preload(view) {
+        battle?.preload(view);
     },
 };

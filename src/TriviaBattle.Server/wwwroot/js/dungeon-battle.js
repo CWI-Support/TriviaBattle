@@ -21,8 +21,9 @@
 // Shield's block is REFLECTED!: the monster recoils as its own blow bounces back (a note says what it took).
 // Affixes add notes too: an Armored monster's armour taking half a slow hit, a Vampiric one drinking its hit.
 //   downed  the same, and your knight falls
-//   enter   the game's opening, after the intro's countdown (opening(), 3.5 s): out of the dark, your knight runs into
-//           the first room and the first monster makes its entrance under FLOOR 1 and the depth's name, then FIGHT!
+//   enter   the game's opening, after the intro's countdown (opening(), 4.3 s): out of the dark, your knight runs in
+//           under FLOOR 1 and the depth's name, then runs on to the first room (the walk's moves: the dungeon scrolls past
+//           and the first monster comes in with it), then FIGHT!
 //
 // In a pack the monsters waiting their turn stand small behind the one fighting (.dg-pack; the 3D draws
 // its own), and their strip of mini HP bars sits under the big bar. The hero classes add notes in a fixed
@@ -189,9 +190,10 @@ const DungeonBattle = {
 
     /**
      * The game's opening (beat 'enter', before the first question; the server holds the clock meanwhile): the screen
-     * comes up out of the dark the intro's countdown ended on, your knight runs into the first room and the first
-     * monster comes in (in 3D, its own entrance: js/battle3d/beats.js showOpening), FLOOR 1 and the depth's name
-     * rise over them, then FIGHT! as the question comes up. Timed from --t0 like any beat (css/dungeon-battle.css).
+     * comes up out of the dark the intro's countdown ended on, your knight runs in as FLOOR 1 and the depth's name rise,
+     * then runs on to the first room, which comes in with its monster (as on the walk between rooms; in 3D the whole
+     * pack: js/battle3d/beats.js showOpening), then FIGHT! as the question comes up. Timed from --t0 like any beat
+     * (css/dungeon-battle.css).
      */
     opening(match, you, stationColor, serverNow) {
         const beat = you.beat;
