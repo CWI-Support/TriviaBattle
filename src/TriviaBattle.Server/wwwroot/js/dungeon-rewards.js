@@ -150,6 +150,9 @@ const DungeonRewards = {
         }).join('');
         const title = ready ? Theme.text('dungeon.regroupReadyTitle', {}, seed) : Theme.text('dungeon.regroupTitle', {}, seed);
         const sub = DungeonRewards.regroupSub(regroup, ready);
+        // Q.U.E.R.I.E. about who they're waiting for, in the mini games' slot for him (css/dungeon-minigames.css).
+        const querie = DungeonView.querie(you, serverNow);
+        const said0 = querie ? Math.round(you.quip.atMs - serverNow) : 0;
         // Only the arrival on the next floor comes up out of the dark; after a mini game or a room it's straight to the fight.
         const darkens = ready && floorRewards;
         return `
@@ -162,6 +165,7 @@ const DungeonRewards = {
                         <div class="dg-reward-sub">${sub}</div>
                     </div>
                     <div class="dg-regroup-party">${rows}</div>
+                    <div class="dg-mg-querie">${querie ? `<div class="dg-feedback is-querie" style="--said0: ${said0}ms">${querie.html}</div>` : ''}</div>
                 </div>
                 ${plate}
             </div>`;

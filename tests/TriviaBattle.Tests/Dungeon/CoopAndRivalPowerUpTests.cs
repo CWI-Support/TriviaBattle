@@ -1,14 +1,15 @@
 using TriviaBattle.Core.Dungeon;
 using TriviaBattle.Core.Input;
 using TriviaBattle.Core.Matches;
+using TriviaBattle.Core.Questions;
 using TriviaBattle.Core.Modes;
 using TriviaBattle.Core.Snapshots;
 
 namespace TriviaBattle.Tests.Dungeon;
 
 // The power-ups between players: Phone a Friend (co-op: a teammate answers your question with you), and the ones aimed
-// at the leading rival (a race, a team battle): Fog Bomb (their answers blur) and Tiny Hourglass (their hourglass runs out
-// twice as fast for a question). A Shield soaks a rival's. Teams here: red A1 + A3, blue A2 + A4 (2v2 Combined: each
+// at the leading rival (a race, a team battle): Fog Bomb (their answers blur), Tiny Hourglass (their hourglass runs out
+// twice as fast for a question), Shuffle Hex (their answers swap places) and Cursed Question (their next one is hard). A Shield soaks a rival's. Teams here: red A1 + A3, blue A2 + A4 (2v2 Combined: each
 // answers for themselves, each team shares a delve, so a team is a party). Presses wait a second (past the grace).
 public class CoopAndRivalPowerUpTests
 {
@@ -49,6 +50,10 @@ public class CoopAndRivalPowerUpTests
         Assert.DoesNotContain(PowerUp.PhoneAFriend, raceFinds); // racing alone
         Assert.Contains(PowerUp.FogBomb, raceFinds);
         Assert.Contains(PowerUp.TinyHourglass, raceFinds);
+        Assert.Contains(PowerUp.ShuffleHex, raceFinds);
+        Assert.Contains(PowerUp.CursedQuestion, raceFinds);
+        Assert.DoesNotContain(PowerUp.ShuffleHex, soloFinds);
+        Assert.DoesNotContain(PowerUp.CursedQuestion, soloFinds);
         Assert.Contains(PowerUp.PhoneAFriend, battleFinds); // a teammate
         Assert.Contains(PowerUp.FogBomb, battleFinds); // and the other team
         Assert.All([soloFinds, raceFinds, battleFinds], finds => Assert.Contains(PowerUp.Potion, finds));
@@ -257,5 +262,112 @@ public class CoopAndRivalPowerUpTests
         Assert.Empty(UsePowerUp(match, "A1", PowerUp.PhoneAFriend)); // ...so A1 has nobody free to call
 
         Assert.Equal(PowerUp.PhoneAFriend, match.AdventurerOf("A1").Held);
+    }
+
+    // ---------------------------------------------------------------- Shuffle Hex and Cursed Question
+
+    /// <summary>The answers on a player's question now, in the order their screen shows them.</summary>
+    private static IReadOnlyList<string> AnswersOf(TestMatch match, string stationId) => match.StreamOf(stationId).CurrentQuestion.Answers;
+
+    private static QuestionView QuestionOn(TestMatch match, string stationId) =>
+        SnapshotBuilder.Build(match.Engine, Viewer.Player(stationId)).You!.Question!;
+
+    [Fact]
+    public void A_shuffle_hex_swaps_every_one_of_the_rival_s_answers_once_their_question_has_been_up_a_moment()
+    {
+        var match = Battle();
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1); // blue's leader; their next question is up now
+        var before = AnswersOf(match, "A2");
+        var right = before[Right(match, "A2")];
+
+        var use = Assert.Single(UsePowerUp(match, "A1", PowerUp.ShuffleHex).OfType<PowerUpUsed>()).Use; // a second into it
+
+        Assert.Equal("A2", use.TargetOwnerId);
+        Assert.Equal(before, AnswersOf(match, "A2")); // not yet: they've only just started reading
+        var events = match.Wait(0.6);
+
+        Assert.Contains(events, e => e is QuestionHexed { OwnerId: "A2" });
+        var after = AnswersOf(match, "A2");
+        Assert.Equal(before.Order(), after.Order());                                   // the same answers...
+        Assert.All(Enumerable.Range(0, 4), i => Assert.NotEqual(before[i], after[i])); // ...every one somewhere else
+        Assert.Equal(right, after[Right(match, "A2")]);                                // the right one went with it
+        Assert.Equal(after, QuestionOn(match, "A2").Answers);
+        Assert.Equal(match.Now.ToUnixTimeMilliseconds(), QuestionOn(match, "A2").HexedAtMs);
+        Assert.Equal(PowerUp.ShuffleHex, match.AdventurerOf("A2").LastSabotage!.PowerUp);
+        Assert.Contains(match.Press("A2", Right(match, "A2"), afterSeconds: 0.5), e => e is MonsterHit); // pressed where it is now
+    }
+
+    [Fact]
+    public void A_fifty_fifty_s_crossed_out_answers_stay_crossed_out_wherever_the_hex_puts_them()
+    {
+        var match = Battle();
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1);
+        UsePowerUp(match, "A2", PowerUp.FiftyFifty);
+        IReadOnlyList<string> Crossed() => match.AdventurerOf("A2").HiddenAnswers.Select(i => AnswersOf(match, "A2")[i]).Order().ToList();
+        var crossed = Crossed();
+
+        UsePowerUp(match, "A1", PowerUp.ShuffleHex); // their question's been up 2 s: it lands on the next tick
+        match.Wait(0.1);
+
+        Assert.Equal(crossed, Crossed());
+        Assert.DoesNotContain(Right(match, "A2"), match.AdventurerOf("A2").HiddenAnswers);
+    }
+
+    [Fact]
+    public void A_mirror_shield_sends_a_shuffle_hex_back_at_whoever_threw_it()
+    {
+        var match = Battle();
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1);
+        UsePowerUp(match, "A2", PowerUp.MirrorShield);
+        var mine = AnswersOf(match, "A1");
+        var theirs = AnswersOf(match, "A2");
+
+        var use = Assert.Single(UsePowerUp(match, "A1", PowerUp.ShuffleHex).OfType<PowerUpUsed>()).Use;
+        match.Wait(0.1);
+
+        Assert.True(use.Reflected);
+        Assert.Equal(theirs, AnswersOf(match, "A2"));
+        Assert.NotEqual(mine, AnswersOf(match, "A1")); // Ann's own question's been up long enough: hers swap
+    }
+
+    /// <summary>A team battle whose bank has hard questions too (the rest are easy).</summary>
+    private static TestMatch BattleWithHardQuestions(bool battleBeats = false)
+    {
+        var questions = TestMatch.MakeQuestions(10).Concat(TestMatch.MakeQuestions(5, Difficulty.Hard, firstId: 11)).ToList();
+        var match = new TestMatch(GameModeKind.TeamCombinedScore, new MatchSettings { Format = GameFormat.Dungeon, MatchSeconds = 300 },
+            questions: questions, battleBeats: battleBeats);
+        match.StartPlaying();
+        return match;
+    }
+
+    [Fact]
+    public void A_cursed_question_makes_the_rival_s_next_question_a_hard_one_marked_as_cursed()
+    {
+        var match = BattleWithHardQuestions();
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1); // blue's leader
+        var reading = match.StreamOf("A2").CurrentQuestion.Id;
+
+        UsePowerUp(match, "A1", PowerUp.CursedQuestion);
+
+        Assert.Equal(reading, match.StreamOf("A2").CurrentQuestion.Id); // the one they're reading stays
+        Assert.False(QuestionOn(match, "A2").Cursed);
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1);
+        Assert.Equal(Difficulty.Hard, match.StreamOf("A2").CurrentQuestion.Difficulty); // the next is the cursed one
+        Assert.True(QuestionOn(match, "A2").Cursed);
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1);
+        Assert.False(QuestionOn(match, "A2").Cursed); // just the one
+    }
+
+    [Fact]
+    public void During_the_rival_s_battle_beat_a_cursed_question_turns_the_one_about_to_come_up()
+    {
+        var match = BattleWithHardQuestions(battleBeats: true);
+        match.Press("A2", Right(match, "A2"), afterSeconds: 1); // a hit: their next question waits for its beat (1.5 s)
+
+        UsePowerUp(match, "A1", PowerUp.CursedQuestion); // a second into it
+
+        Assert.True(match.StreamOf("A2").CurrentShownAt > match.Now); // still to come up...
+        Assert.Equal(Difficulty.Hard, match.StreamOf("A2").CurrentQuestion.Difficulty); // ...as a hard one
+        Assert.True(QuestionOn(match, "A2").Cursed);
     }
 }

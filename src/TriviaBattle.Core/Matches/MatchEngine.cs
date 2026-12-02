@@ -205,6 +205,13 @@ public sealed class MatchEngine
             foreach (var stream in _streams.Values.Where(s => s.CurrentShownAt > _lastTickAt && s.CurrentShownAt <= now))
                 events.Add(new QuestionShown(stream.OwnerId));
 
+            // A rival's Shuffle Hex: their answers swap places once their question has been up a moment.
+            foreach (var hexed in _dungeon.HexesDue(now))
+            {
+                Version++;
+                events.Add(new QuestionHexed(hexed.OwnerId));
+            }
+
             // A Warlock's patron shows the answer as the hourglass runs low (before the monster can attack).
             foreach (var warlock in _dungeon.RevealsDue(now))
             {
@@ -296,6 +303,13 @@ public sealed class MatchEngine
             foreach (var bossNext in regroupEntrances)
                 events.Add(new BossEntered(bossNext.OwnerId)); // after a fork's room: the boss's entrance, then its question
             if (regrouped.Count > 0 || back.Count > 0)
+                Version++;
+
+            // Q.U.E.R.I.E. to whoever's still waiting for their party, about who they're waiting for.
+            var waitRemarks = _dungeon.CommentateWaits(now);
+            foreach (var quip in waitRemarks)
+                events.Add(new QuerieSpoke(quip));
+            if (waitRemarks.Count > 0)
                 Version++;
         }
 
@@ -398,7 +412,7 @@ public sealed class MatchEngine
             ResponseTime: press.PressedAt - shownAt);
 
         // Dungeon format: the next question waits while the screen shows the fight (a battle beat).
-        stream.Record(answer, now + TimeSpan.FromSeconds(_dungeon?.BeatSecondsAfter(dealt) ?? 0), _dungeon?.NextDifficulty(stream.OwnerId));
+        stream.Record(answer, now + TimeSpan.FromSeconds(_dungeon?.BeatSecondsAfter(dealt) ?? 0), _dungeon?.DifficultyAfterAnswer(stream.OwnerId));
         Mode.ScoreAnswer(answer, player, Roster);
 
         if (!isCorrect && Settings.WrongAnswerPenalty == WrongAnswerPenalty.Lockout)
@@ -859,7 +873,7 @@ public sealed class MatchEngine
             now,
             ResponseTime: now - stream.CurrentShownAt!.Value,
             TimedOut: true);
-        stream.Record(lost, now + TimeSpan.FromSeconds(_dungeon!.BeatSecondsAfter(dealt: null)), _dungeon.NextDifficulty(ownerId));
+        stream.Record(lost, now + TimeSpan.FromSeconds(_dungeon!.BeatSecondsAfter(dealt: null)), _dungeon.DifficultyAfterAnswer(ownerId));
 
         var hit = _dungeon.TakeHit(ownerId, HitReason.TooSlow, now);
         var quip = _dungeon.Commentate(ownerId, lost, dealt: null, hit, now);

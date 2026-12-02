@@ -96,6 +96,24 @@ public sealed class Querie(QuerieLines lines, QuerieSettings settings, Random ra
         _ => QuerieMoment.MinigameStart,
     };
 
+    /// <summary>
+    /// His remark to someone waiting for their party (a regroup), about whoever they're waiting for (<paramref name="busy"/>:
+    /// their names), still picking a reward or still playing (<paramref name="playing"/>). Just for them. Null when it's too
+    /// soon after his last remark to them: <see cref="QuerieSettings.BigGapSeconds"/> for the wait's first, then
+    /// <see cref="QuerieSettings.WaitQuipEverySeconds"/>.
+    /// </summary>
+    public Quip? ReactToWait(string ownerId, IReadOnlyList<string> busy, bool playing, bool first, DateTimeOffset at)
+    {
+        var gap = first ? settings.BigGapSeconds : settings.WaitQuipEverySeconds;
+        if (!settings.Enabled || busy.Count == 0 || at - _lastQuipAt.GetValueOrDefault(ownerId, DateTimeOffset.MinValue) < TimeSpan.FromSeconds(gap))
+            return null;
+        return Say(playing ? QuerieMoment.WaitingOnPlay : QuerieMoment.WaitingOnPick, ownerId, partyWide: false, at, NamesOf(busy));
+    }
+
+    /// <summary>"Bob", "Bob and Cat", "Bob, Cat and Dan": for a line about one teammate or several.</summary>
+    private static string NamesOf(IReadOnlyList<string> names) =>
+        names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+
     /// <summary>His remark as the doors of a fork before a boss come up (always, if he has lines for it): just for them.</summary>
     public Quip? ReactToFork(string ownerId, string name, DateTimeOffset at) =>
         settings.Enabled ? Say(QuerieMoment.ForkOpen, ownerId, partyWide: false, at, name) : null;

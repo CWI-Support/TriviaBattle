@@ -309,7 +309,10 @@ He's in the mini games too, in a slot above their time limit: often as one opens
 and then on a miss. The Pop Quiz is his own game: every wrong answer gets the right one rubbed in ("It was Cellar Rat.
 You were THERE."), and forgetting your own name gets a moment of its own. The Hot Potato gets its own lines too: as it
 opens, for whoever it goes off on, and for everyone who got away with it. So do the forks: as the doors come up, as
-each room opens, now and then as the trap springs, and always at High Stakes (won, lost, or passed).
+each room opens, now and then as the trap springs, and always at High Stakes (won, lost, or passed). And on a party's
+waiting screen he needles whoever's done about whoever they're waiting for ("Waiting on Bob and Cat. I've seen glaciers
+with more urgency."): a second and a half into the wait, then every 8 seconds while it lasts (a wait over sooner gets
+nothing, and the remark never follows them onto the next question).
 
 His lines are in `src/TriviaBattle.Server/config/querie.json`, about eight per moment, picked in a shuffled order
 so they don't repeat soon. Each line is `{ "text": "...", "audio": null }`: `{name}`, `{monster}`, `{floor}` and

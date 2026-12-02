@@ -328,7 +328,7 @@ The rules:
   Without weights the match's chosen difficulty comes first, as in Classic
   (the kiosk's difficulty only matters there now).
 - **Power-ups** (`PowerUp`): Potion, Fireball, Freeze, 50/50, Shield, Time Crystal, Phone a Friend, Fog Bomb, Tiny Hourglass,
-  Mirror Shield, Lucky Dice. Each
+  Mirror Shield, Lucky Dice, Shuffle Hex, Cursed Question. Each
   adventurer holds one (`Adventurer.Held`). A kill drops one `PowerUpDropChance` of the time (10%; a boss
   always) and every `PowerUpStreak` (10) right answers in a row earn one, only with empty hands: about 3-4 a
   session, one every 10 or so answers (`DungeonPacingTests` checks it)
@@ -346,11 +346,18 @@ The rules:
   Friend (with teammates) puts the caller's question on a free teammate's screen (`Adventurer.CalledFriend` /
   `AnsweringFor`, `YouView.Helping` with `Phoned`); `HandlePress` sends that teammate's answer buttons to the caller's
   stream (`DungeonRun.CallerFor`: their answer is the caller's), their own hourglass waits, and the call ends on an answer or
-  a timeout (`AfterTurn`) or when either can't go on (`EndStaleCalls`, each tick). Fog Bomb and Tiny Hourglass (a race
-  or a team battle) go to the leading rival the engine picks by score (`MatchEngine.LeadingRivalOf`, among those
-  `DungeonRun.CanBeSabotaged`): their answers blur for `FogBombSeconds` from when their question is up
-  (`DelveView.FogFromMs`), or their hourglass runs out in half the time it had left (`Adventurer.HalveHourglass`, the
-  next one if it was stopped). A Shield soaks either (`PowerUpUse.Blocked`, `Adventurer.LastSabotage`); a Mirror Shield
+  a timeout (`AfterTurn`) or when either can't go on (`EndStaleCalls`, each tick). The ones aimed at a rival
+  (`PowerUps.IsAimedAtRival`: a race or a team battle) go to the leading rival the engine picks by score
+  (`MatchEngine.LeadingRivalOf`, among those `DungeonRun.CanBeSabotaged`), and land in `DungeonRun.LandSabotage`: a Fog
+  Bomb blurs their answers for `FogBombSeconds` from when their question is up (`DelveView.FogFromMs`); a Tiny Hourglass
+  makes their hourglass run out in half the time it had left (`Adventurer.HalveHourglass`, the next one if it was
+  stopped); a Shuffle Hex waits (`Adventurer.HexPending`) until their question has been up `ShuffleHexAfterSeconds`, then
+  the tick's `DungeonRun.HexesDue` swaps its answers, every one moved (`QuestionStream.ShuffleCurrent`: the question's
+  own answers and right answer change, so presses, a 50/50's crossed-out answers, which `Adventurer.Hexed` moves with them,
+  and every screen agree; `QuestionHexed`, `QuestionView.HexedAtMs` for the swap's animation); a Cursed Question makes
+  the next question to come up on their screen a hard one: during a battle beat the one about to come up
+  (`QuestionStream.SwapCurrentFor`), otherwise the one after the one up (`Adventurer.CursePending`, taken by
+  `DungeonRun.DifficultyAfterAnswer` as the answer is recorded), marked by `QuestionView.Cursed`. A Shield soaks any of them (`PowerUpUse.Blocked`, `Adventurer.LastSabotage`); a Mirror Shield
   sends it back to land on the thrower (`Adventurer.MeetSabotage`, `PowerUpUse.Reflected`, `Sabotage.Reflected` on the
   rival and `Bounced` on the thrower; a bounced one lands whatever the thrower has up). The target's
   screen pops, the main screen shows a banner and the Host comments. With nobody to call or aim at, it stays in hand.
@@ -531,7 +538,10 @@ each moment (its opening, said as the intro starts; a press's `MinigameBeat`; th
 moments; in the pop quiz every wrong answer, with `{answer}` the right one, and a name forgotten its own moment; the hot
 potato has its own opening, its blast, and the others' escape, with `{holder}` who it went off on; each special room has
 its own opening, the trap a line now and then as it springs, High Stakes one for each way it ends; the doors of a fork
-get one as they come up, `DungeonRun.CommentateFork`). The
+get one as they come up, `DungeonRun.CommentateFork`; on a party's waiting screen, the tick's `DungeonRun.CommentateWaits`
+asks `Querie.ReactToWait` for everyone waiting `WaitQuipAfterSeconds` (from `Adventurer.WaitingSince`), then every
+`WaitQuipEverySeconds`: `WaitingOnPick` or `WaitingOnPlay`, `{name}` whoever they're waiting for, "Bob and Cat" for two;
+the station drops one of those once the party's gone on). The
 station shows it in the mini game's own slot (`.dg-mg-querie`, a fixed height so the game never moves), over the intro
 and result veils. Lines are content in `config/querie.json`, loaded at startup by
 `Server/Game/QuerieContent.cs` as `QuerieLines` (a missing file: he keeps quiet; tests pass `querie:` to hear him).

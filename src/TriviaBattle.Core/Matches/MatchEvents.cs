@@ -66,6 +66,9 @@ public sealed record PowerUpUsed(string OwnerId, PowerUpUse Use) : MatchEvent;
 /// </summary>
 public sealed record MonsterPoisoned(string PartyId, int Damage, DealtHit? Kill) : MatchEvent;
 
+/// <summary>Dungeon format: a rival's Shuffle Hex swapped the answers of the question on their screen (raised by Tick).</summary>
+public sealed record QuestionHexed(string OwnerId) : MatchEvent;
+
 /// <summary>Dungeon format: a Warlock's patron is showing them the right answer (raised by Tick; only their own screen sees it).</summary>
 public sealed record PatronRevealed(string OwnerId) : MatchEvent;
 

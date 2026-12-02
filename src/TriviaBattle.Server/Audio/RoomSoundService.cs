@@ -234,13 +234,18 @@ public sealed class RoomSoundService(
                     room.PlayEffect(hurt, _settings.Dungeon.Downed, KnightFalls);
                 break;
 
-            case PowerUpUsed { OwnerId: var ownerId, Use: { PowerUp: PowerUp.FogBomb or PowerUp.TinyHourglass } use }:
+            case PowerUpUsed { OwnerId: var ownerId, Use: var use } when use.PowerUp.IsAimedAtRival():
                 // Thrown at a rival: the thrower hears it go, the rival hears it land (or bounce off their Shield). Off a
                 // Mirror Shield it comes back: the rival hears it bounce, and the thrower hears it land on them.
                 room.PlayEffect(StationsOf(match, ownerId), _settings.Dungeon.PowerUp);
                 room.PlayEffect(StationsOf(match, use.TargetOwnerId), use.Blocked || use.Reflected ? _settings.Dungeon.Block : _settings.Dungeon.Hurt);
                 if (use.Reflected)
                     room.PlayEffect(StationsOf(match, ownerId), _settings.Dungeon.Hurt, MirrorBounce);
+                break;
+
+            case QuestionHexed { OwnerId: var ownerId }:
+                // A Shuffle Hex landing a moment into their question: their answers swap places as it plays.
+                room.PlayEffect(StationsOf(match, ownerId), _settings.Dungeon.PowerUp);
                 break;
 
             case PowerUpUsed { OwnerId: var ownerId, Use: var use }:

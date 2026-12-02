@@ -329,5 +329,24 @@
     { "text": "Folding before the cards are even dealt. Bold strategy.", "audio": null },
     { "text": "Fine, keep your HP. You'll need it for the boss anyway.", "audio": null },
     { "text": "Coward. I mean that respectfully. Mostly.", "audio": null }
+  ],
+  "_waitingOnPick": "On the waiting screen (a party regrouping): to someone done, while teammates still pick their rewards. {name} is who they're waiting for: one name, or several ('Bob and Cat'), so lines work for either. As the wait gets going, then every 8 seconds while it lasts.",
+  "waitingOnPick": [
+    { "text": "Waiting on {name}. It's three cards. I counted them myself.", "audio": null },
+    { "text": "Still waiting on {name}. Somewhere, a monster is growing old.", "audio": null },
+    { "text": "Take your time, {name}. It's only everyone else's time.", "audio": null },
+    { "text": "Pick one, {name}! Any one! The suspense is killing nobody, sadly.", "audio": null },
+    { "text": "Waiting on {name}. I've rearranged the dungeon twice.", "audio": null },
+    { "text": "Three cards, one choice, and somehow it's taking {name} an eternity.", "audio": null },
+    { "text": "Waiting on {name}. The boss downstairs has started a crossword.", "audio": null }
+  ],
+  "_waitingOnPlay": "On the waiting screen (a party regrouping): to someone done, while teammates still play their mini game (or the room behind a fork's door). {name}: who they're waiting for, one name or several. As the wait gets going, then every 8 seconds while it lasts.",
+  "waitingOnPlay": [
+    { "text": "Waiting on {name}. I'd help, but watching is more fun.", "audio": null },
+    { "text": "Still waiting on {name}. Get comfortable. Not too comfortable.", "audio": null },
+    { "text": "Waiting on {name}. Bravely. Slowly. Mostly slowly.", "audio": null },
+    { "text": "Waiting on {name}. I've seen glaciers with more urgency.", "audio": null },
+    { "text": "Waiting on {name}. I'm narrating it for the monsters. They're riveted.", "audio": null },
+    { "text": "You finished first. Waiting on {name}. Finishing first isn't winning, by the way.", "audio": null }
   ]
 }

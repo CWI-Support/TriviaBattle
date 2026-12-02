@@ -179,6 +179,9 @@ public sealed class DungeonSettings
     /// <summary>How long a Fog Bomb blurs the rival's answers.</summary>
     public double FogBombSeconds { get; set; } = 3;
 
+    /// <summary>A Shuffle Hex swaps the rival's answers once their question has been up this long (they've started reading it).</summary>
+    public double ShuffleHexAfterSeconds { get; set; } = 1.5;
+
     /// <summary>The time a Time Crystal adds to the clock.</summary>
     public double TimeCrystalSeconds { get; set; } = 20;
 

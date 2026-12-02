@@ -90,7 +90,7 @@ and the continue countdown. Done.
 | Anyone | Potion (heal), Fireball (big hit), Freeze (stops the hourglass), 50/50, Shield (next miss free), Skip |
 | Solo only | Time Crystal (+time) |
 | Co-op | Heal Ally, Revive, Phone a Friend |
-| Group matches only | Fog Bomb, Tiny Hourglass |
+| Group matches only | Fog Bomb, Tiny Hourglass, Shuffle Hex, Cursed Question |
 
 For 50/50 the server sends only which answers to hide, never the correct one (the `SnapshotBuilder` rule).
 
@@ -117,8 +117,10 @@ damage, more time (solo), or a power-up. The clock pauses; after 8 seconds one i
    who needs it most; Time Crystal drops in solo games only. Done (24 Nov 2026): Mirror Shield (a Shield that bounces the
    next hit back: a monster's blow into the monster, never its last HP; a rival's Fog Bomb or Tiny Hourglass back at the
    thrower) and Lucky Dice (the next right answer does double damage or none); drops cut to 10% a kill and a streak of
-   10, about 3-4 a session. Second Wind left out: there are 3 lives. Not yet: the rest of the sabotage list (Shuffle Hex,
-   Goblin Raid...).
+   10, about 3-4 a session. Second Wind left out: there are 3 lives. Done (2 Dec 2026): Shuffle Hex (the rival's answers
+   swap places, every one of them, once their question has been up a moment; on screen only, as the podium lights can't
+   change colour) and Cursed Question (the rival's next question is a hard one, marked as cursed; not from their worst
+   category yet). Not yet: the rest of the sabotage list (Goblin Raid, which needs gold; Meteor...).
 8. Boons and doors by party vote.
 
 **Hardware to build:** a fifth button with an LED on each podium, and a card reader at each station.

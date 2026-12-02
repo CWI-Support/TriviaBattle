@@ -21,6 +21,9 @@
 // Styles: css/dungeon-encounter.css.
 
 const DungeonEncounter = {
+    /** How long a Shuffle Hex's swap shows (the answers sliding into place, then the scroll's tag fading): css/dungeon-encounter.css. */
+    HEX_MS: 2500,
+
     /**
      * The whole question view. parts: what DungeonView.station already worked out for both views
      * (news, plate, clockKey, powerUpKey).
@@ -77,7 +80,18 @@ const DungeonEncounter = {
         // A rival's Fog Bomb: your answers blur from fogFromMs to fogUntilMs (a CSS animation timed from those, so it
         // clears by itself). Not over a teammate's question you're answering for them.
         const fogged = !helping && delve.fogUntilMs > serverNow;
-        const fogStyle = fogged ? `style="--fog0: ${Math.round(delve.fogFromMs - serverNow)}ms; --fog-for: ${Math.round(delve.fogUntilMs - delve.fogFromMs)}ms"` : '';
+        // A rival's Shuffle Hex just swapped your answers (hexedAtMs): each slides into its new place, and a tag on the
+        // scroll says so for a moment, both timed from then so a redraw doesn't play them again. A rival's Cursed Question:
+        // this one's a hard one, and the scroll says so. Neither over a teammate's question you're answering for them.
+        const hexedFor = !helping && shown.hexedAtMs ? serverNow - shown.hexedAtMs : null;
+        const hexed = hexedFor !== null && hexedFor < DungeonEncounter.HEX_MS;
+        const cursed = !helping && shown.cursed;
+        const sabotageTags = (cursed ? `<div class="dg-scroll-tag is-cursed">${Theme.text('dungeon.questionCursed')}</div>` : '')
+            + (hexed ? `<div class="dg-scroll-tag is-hexed" style="--hex0: ${-hexedFor}ms">${Theme.text('dungeon.questionHexed')}</div>` : '');
+        const answerVars = [
+            fogged ? `--fog0: ${Math.round(delve.fogFromMs - serverNow)}ms; --fog-for: ${Math.round(delve.fogUntilMs - delve.fogFromMs)}ms` : '',
+            hexed ? `--hex0: ${-hexedFor}ms` : '',
+        ].filter(Boolean).join('; ');
 
         // Just after a battle beat the question comes in (and after a kill the next monster drops in, unless the
         // walk to the next room already brought it), timed from the beat's end so a redraw doesn't play it again.
@@ -104,7 +118,7 @@ const DungeonEncounter = {
                     <div class="dg-stage" data-stage="portrait">${DungeonBattle.room()}${counting ? '<i class="dg-danger"></i>' : ''}</div>
                     <div class="dg-hud">
                         ${DungeonEncounter.foePlate(match, delve, clockKey, phoned)}
-                        <div class="dg-scroll ${helping?.phoned ? 'is-call' : helping ? 'is-helping' : ''}">${tag}${UI.questionMedia(shown.mediaUrl)}<div>${UI.escape(shown.text)}</div></div>
+                        <div class="dg-scroll ${helping?.phoned ? 'is-call' : helping ? 'is-helping' : ''} ${cursed ? 'is-cursed' : ''}">${tag}${sabotageTags}${UI.questionMedia(shown.mediaUrl)}<div>${UI.escape(shown.text)}</div></div>
                         <div class="dg-window" data-focus>
                             ${DungeonView.packSprites(delve.foes?.slice(1) || [])}
                             ${DungeonView.monster(delve, news, `fx:station:${you.stationId}`)}
@@ -116,7 +130,7 @@ const DungeonEncounter = {
                         </div>
                         <div class="dg-answer-area">
                             ${DungeonEncounter.hourglass(glass, serverNow)}
-                            <div class="dg-answers ${helping && !helping.phoned ? 'is-helping' : ''} ${fogged ? 'is-fogged' : ''}" ${fogStyle}>
+                            <div class="dg-answers ${helping && !helping.phoned ? 'is-helping' : ''} ${fogged ? 'is-fogged' : ''} ${hexed ? 'is-hexed' : ''}" ${answerVars ? `style="${answerVars}"` : ''}>
                                 ${shown.answers.map((text, i) => DungeonEncounter.answer(text, i, dimmed, shown.hidden?.includes(i), revealed === i)).join('')}
                             </div>
                         </div>

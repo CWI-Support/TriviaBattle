@@ -13,7 +13,7 @@
 //   /dev/battle?kind=hurt&querie     Q.U.E.R.I.E.'s remark in place of the feedback line (&querie=your own text; &aside:
 //                                    a remark about a teammate)
 //   /dev/battle?kind=hit&call=friend&hold=5000   Phone a Friend (call=caller: the one who phoned); ?sabotage=FogBomb (TinyHourglass,
-//                                    Blocked): a rival's power-up landing on you
+//                                    ShuffleHex, CursedQuestion, Blocked): a rival's power-up landing on you
 //   /dev/battle3d?kind=floor&next=goblin   after the beat, that monster's entrance as the question comes in (goblin, rat,
 //                                    slime, bat, skeleton); kind=boss: the boss leaping in after its curtain
 //   /dev/battle?kind=moment-floor    a main-screen banner (moment-floor, -boss, -slain, -revive, -combo)
@@ -323,7 +323,8 @@ function fakeState(kind, startedAt, question) {
     // Power-ups between players, on the question after the beat (they start when it comes up):
     //   ?call=friend   Cat phoned you: her question, which your buttons answer (yours waits), and her hourglass
     //   ?call=caller   you phoned Cat: she's on the line
-    //   ?sabotage=FogBomb (or TinyHourglass, or Blocked): Bob threw one at you: the pop, and a Fog Bomb's blur
+    //   ?sabotage=FogBomb (or TinyHourglass, ShuffleHex, CursedQuestion, or Blocked): Bob threw one at you: the pop, and a
+    //   Fog Bomb's blur, a Shuffle Hex's swap (1.5 s into the question), or a Cursed Question's mark
     const questionUpAt = startedAt + length;
     if (params.get('call') === 'friend')
         you.helping = { name: 'Cat', phoned: true, attackStartedAtMs: questionUpAt, attackAtMs: questionUpAt + 8000,
@@ -334,6 +335,8 @@ function fakeState(kind, startedAt, question) {
         const blocked = kindOf === 'Blocked';
         delve.lastSabotage = { number: teamHits, powerUp: blocked ? 'FogBomb' : kindOf, fromName: 'Bob', blocked, atMs: questionUpAt };
         if (kindOf === 'FogBomb') Object.assign(delve, { fogFromMs: questionUpAt, fogUntilMs: questionUpAt + 3000 });
+        if (kindOf === 'ShuffleHex') you.question.hexedAtMs = questionUpAt + 1500;
+        if (kindOf === 'CursedQuestion') you.question.cursed = true;
     }
     // Floor rewards: the cards up after the boss's death beat (it has ended), and no question meanwhile.
     if (kind === 'reward') {
@@ -593,7 +596,12 @@ function fakeState(kind, startedAt, question) {
                     ] };
     // ?querie: Q.U.E.R.I.E. has a remark about this answer (?querie=some text for your own line); ?aside: about a
     // teammate, the smaller look. It shows over the beat and the question after it, for DungeonView.QUIP_MS.
-    if (params.has('querie'))
+    // On the waiting screen (kind=regroup), his remark about who you're waiting for.
+    if (params.has('querie') && you.regroup) {
+        const playing = you.regroup.party.some(p => p.playing);
+        you.quip = { number: 1, moment: playing ? 'WaitingOnPlay' : 'WaitingOnPick', atMs: startedAt, aboutYou: true,
+                     text: params.get('querie') || (playing ? 'Waiting on Bob. I\'d help, but watching is more fun.' : 'Waiting on Bob. It\'s three cards. I counted them myself.') };
+    } else if (params.has('querie'))
         you.quip = { number: 1, moment: striking ? 'RightUneasy' : 'Wrong', atMs: startedAt, aboutYou: !params.has('aside'),
                      text: params.get('querie') || (striking ? 'Correct! The Goblin Bandit is SO impressed. Briefly.' : 'Bold choice, Ann. Wrong, but bold.') };
     return { match, you };

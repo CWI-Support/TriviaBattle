@@ -99,6 +99,15 @@ public enum QuerieMoment
 
     /// <summary>They passed on the bet: always.</summary>
     HighStakesPassed,
+
+    // Waiting for the party (a regroup: Querie.ReactToWait), to the ones done, about the ones who aren't ({name}: who
+    // they're waiting for, one name or several). As the wait gets going, then now and then while it lasts.
+
+    /// <summary>Waiting for teammates to pick their rewards.</summary>
+    WaitingOnPick,
+
+    /// <summary>Waiting for teammates to finish their mini game, or the room behind a fork's door.</summary>
+    WaitingOnPlay,
 }
 
 /// <summary>

@@ -111,6 +111,8 @@ public sealed record AnswerOutcomeView(int Number, bool IsCorrect, int Points, s
 /// battle beat). Presses only count from ShownAtMs, as for everyone. Null for everyone else.</param>
 /// <param name="Revealed">A Warlock's own screen, once their patron has shown it: the right answer's index. The one time a
 /// question's answer is sent while it's on screen, and only to that player.</param>
+/// <param name="HexedAtMs">A rival's Shuffle Hex swapped this question's answers at this time (the screen plays the swap then). Null if it hasn't.</param>
+/// <param name="Cursed">A rival's Cursed Question made this one a hard one: the screen marks it.</param>
 public sealed record QuestionView(
     int Number,
     int Id,
@@ -121,7 +123,9 @@ public sealed record QuestionView(
     long? ShownAtMs,
     IReadOnlyList<int>? Hidden,
     long? PeekFromMs = null,
-    int? Revealed = null);
+    int? Revealed = null,
+    long? HexedAtMs = null,
+    bool Cursed = false);
 
 /// <summary>
 /// The answer just given for a player screen's feedback ("Correct! +100" / "Nope, it was B").

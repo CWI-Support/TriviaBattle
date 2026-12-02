@@ -40,5 +40,14 @@ public sealed class QuerieSettings
     /// <summary>How likely a mini game's opening is to get a remark (its win or loss always does).</summary>
     public double MinigameStartChance { get; set; } = 0.6;
 
+    /// <summary>
+    /// Waiting for the party (a regroup): his first remark about whoever they're waiting for comes this long into the wait
+    /// (a wait that's over sooner gets none), and no sooner than <see cref="BigGapSeconds"/> after his last remark to them.
+    /// </summary>
+    public double WaitQuipAfterSeconds { get; set; } = 1.5;
+
+    /// <summary>While the wait lasts, another remark every this many seconds.</summary>
+    public double WaitQuipEverySeconds { get; set; } = 8;
+
     public QuerieSettings Copy() => (QuerieSettings)MemberwiseClone();
 }

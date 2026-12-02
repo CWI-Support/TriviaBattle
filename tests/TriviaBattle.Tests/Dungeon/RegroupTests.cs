@@ -26,12 +26,13 @@ public class RegroupTests
     private static readonly string[] Everyone = ["A1", "A2", "A3"];
 
     /// <summary>Ann, Bob and Cat (or the <paramref name="stations"/> given), one party, floor rewards on unless turned off.</summary>
-    public static TestMatch Party(bool opening = false, DungeonMap? map = null, bool rewards = true, bool battleBeats = false, string[]? stations = null)
+    public static TestMatch Party(bool opening = false, DungeonMap? map = null, bool rewards = true, bool battleBeats = false, string[]? stations = null,
+        QuerieLines? querie = null)
     {
         var settings = new MatchSettings { Format = GameFormat.Dungeon, MatchSeconds = 300, Dungeon = { PartyHpPerMember = 0, BossChargeSteps = 0 } };
         stations ??= Everyone;
         var match = new TestMatch(GameModeKind.TeamCombinedScore, settings, stations: stations, teams: [new TeamSetup("red", "Red", stations)],
-            dungeon: map ?? Map, rewards: rewards, opening: opening, battleBeats: battleBeats);
+            dungeon: map ?? Map, rewards: rewards, opening: opening, battleBeats: battleBeats, querie: querie);
         match.StartPlaying();
         if (opening)
             match.Wait(4.3); // the game's own opening
@@ -343,5 +344,56 @@ public class RegroupTests
 
         Assert.Equal(AnnAndBob, events.OfType<BossEntered>().Select(e => e.OwnerId).Order());
         Assert.All(AnnAndBob, id => Assert.Equal(pickedAt + TimeSpan.FromSeconds(2.8), match.StreamOf(id).CurrentShownAt));
+    }
+
+    // ---------------------------------------------------------------- Q.U.E.R.I.E. on the waiting screen
+
+    /// <summary>One line per moment, "Moment: {name}", so a test can tell which he picked and who it names.</summary>
+    private static readonly QuerieLines Lines = new(Enum.GetValues<QuerieMoment>()
+        .ToDictionary(m => m, m => (IReadOnlyList<QuerieLine>)[new QuerieLine($"{m}: {{name}}")]));
+
+    /// <summary>His remarks to <paramref name="ownerId"/> about who they're waiting for, among <paramref name="events"/>.</summary>
+    private static List<string> WaitRemarksTo(IEnumerable<MatchEvent> events, string ownerId) =>
+        events.OfType<QuerieSpoke>().Select(e => e.Quip)
+            .Where(q => q.AboutOwnerId == ownerId && q.Moment is QuerieMoment.WaitingOnPick or QuerieMoment.WaitingOnPlay)
+            .Select(q => q.Text).ToList();
+
+    [Fact]
+    public void While_they_wait_Querie_needles_them_about_who_they_are_waiting_for()
+    {
+        var match = Party(querie: Lines);
+        AnnAndCatClearFloorOne(match); // Ann and Cat pick their rewards; Bob waits
+
+        Assert.Empty(WaitRemarksTo(match.Wait(1), "A2")); // a wait that's over this soon gets nothing
+        Assert.Equal(["WaitingOnPick: Ann and Cat"], WaitRemarksTo(match.Wait(0.6), "A2"));
+        Assert.Equal("WaitingOnPick", You(match, "A2").Quip!.Moment); // on his screen
+        Assert.Empty(WaitRemarksTo(match.Wait(3), "A2"));             // not again straight away...
+        match.Press("A1", 0, afterSeconds: 0);                        // (Ann picks; Cat's still at it)
+        Assert.Equal(["WaitingOnPick: Cat"], WaitRemarksTo(match.Wait(5), "A2")); // ...but every 8 s while it lasts
+    }
+
+    [Fact]
+    public void Waiting_on_a_teammate_s_mini_game_he_names_who_is_still_playing()
+    {
+        var match = Party(map: LockMap, rewards: false, stations: AnnAndBob, querie: Lines);
+        match.Press("A1", 0, afterSeconds: 4); // the rat: the rune lock
+        match.Wait(3.5);
+        OpensTheLock(match);
+
+        var events = new List<MatchEvent>();
+        for (var i = 0; i < 30 && WaitRemarksTo(events, "A1").Count == 0; i++)
+            events.AddRange(match.Wait(0.5));
+
+        Assert.Equal(["WaitingOnPlay: Bob"], WaitRemarksTo(events, "A1"));
+        Assert.True(match.AdventurerOf("A1").IsWaitingForParty);
+    }
+
+    [Fact]
+    public void Without_his_lines_the_wait_is_quiet()
+    {
+        var match = Party();
+        AnnClearsFloorOne(match);
+
+        Assert.Empty(match.Wait(10).OfType<QuerieSpoke>());
     }
 }

@@ -394,7 +394,9 @@ public static class SnapshotBuilder
             ToUnixMs(stream.CurrentShownAt),
             hidden,
             ownScreen ? ToUnixMs(PeekFrom(match, stream)) : null,
-            revealed);
+            revealed,
+            adventurer?.HexedQuestion == stream.CurrentNumber ? ToUnixMs(adventurer.HexedAt) : null,
+            adventurer?.CursedQuestion == stream.CurrentNumber);
     }
 
     /// <summary>

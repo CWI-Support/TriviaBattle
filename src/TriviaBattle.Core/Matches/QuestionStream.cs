@@ -39,13 +39,15 @@ public sealed record GivenAnswer(
 public sealed class QuestionStream(string ownerId, IReadOnlyList<Question> questionOrder)
 {
     private readonly List<GivenAnswer> _answers = new();
+    // Its own copy: a rival's Shuffle Hex reorders the answers of the question up (ShuffleCurrent).
+    private readonly List<Question> _order = questionOrder.ToList();
     private readonly bool[] _asked = new bool[questionOrder.Count];
     private int _current;
 
     public string OwnerId { get; } = ownerId;
 
     /// <summary>The question on screen now (also the one shown first, before Playing starts).</summary>
-    public Question CurrentQuestion => questionOrder[_current];
+    public Question CurrentQuestion => _order[_current];
 
     /// <summary>1-based number of the current question for this owner.</summary>
     public int CurrentNumber => _answers.Count + 1;
@@ -85,18 +87,21 @@ public sealed class QuestionStream(string ownerId, IReadOnlyList<Question> quest
             _current = NextIndex(wanted);
     }
 
-    /// <summary>The first question in the order not asked yet, of the wanted difficulty if one is left. All asked: start over.</summary>
-    private int NextIndex(Difficulty? wanted)
+    /// <summary>
+    /// The first question in the order not asked yet (and not <paramref name="except"/>), of the wanted difficulty if one is
+    /// left. All asked: start over.
+    /// </summary>
+    private int NextIndex(Difficulty? wanted, int except = -1)
     {
         if (_asked.All(asked => asked))
             Array.Clear(_asked);
 
         var fallback = -1;
-        for (var i = 0; i < questionOrder.Count; i++)
+        for (var i = 0; i < _order.Count; i++)
         {
-            if (_asked[i])
+            if (_asked[i] || i == except)
                 continue;
-            if (wanted == null || questionOrder[i].Difficulty == wanted)
+            if (wanted == null || _order[i].Difficulty == wanted)
                 return i;
             if (fallback < 0)
                 fallback = i;
@@ -112,9 +117,9 @@ public sealed class QuestionStream(string ownerId, IReadOnlyList<Question> quest
     /// </summary>
     public IReadOnlyList<Question> TakeExtra(Difficulty wanted, int count)
     {
-        var others = Enumerable.Range(0, questionOrder.Count).Where(i => i != _current).ToList();
-        var order = others.Where(i => !_asked[i] && questionOrder[i].Difficulty == wanted)
-            .Concat(others.Where(i => !_asked[i] && questionOrder[i].Difficulty != wanted))
+        var others = Enumerable.Range(0, _order.Count).Where(i => i != _current).ToList();
+        var order = others.Where(i => !_asked[i] && _order[i].Difficulty == wanted)
+            .Concat(others.Where(i => !_asked[i] && _order[i].Difficulty != wanted))
             .Concat(others.Where(i => _asked[i]))
             .DefaultIfEmpty(_current) // the only question there is
             .ToList();
@@ -123,9 +128,39 @@ public sealed class QuestionStream(string ownerId, IReadOnlyList<Question> quest
         {
             var index = order[i % order.Count]; // fewer than asked for: they come round again
             _asked[index] = true;
-            taken.Add(questionOrder[index]);
+            taken.Add(_order[index]);
         }
         return taken;
+    }
+
+    /// <summary>
+    /// A rival's Shuffle Hex: the answers of the question up swap places, every one of them (its right answer moves with
+    /// it). Returns where each answer went: <c>moved[old] = new</c>.
+    /// </summary>
+    public int[] ShuffleCurrent(Random random)
+    {
+        var question = CurrentQuestion;
+        var count = question.Answers.Count;
+        int[] from; // from[new] = old
+        do
+            from = Enumerable.Range(0, count).OrderBy(_ => random.Next()).ToArray();
+        while (count > 1 && from.Where((old, at) => old == at).Any()); // until none is left where it was
+        _order[_current] = question with { Answers = from.Select(old => question.Answers[old]).ToList(), CorrectIndex = Array.IndexOf(from, question.CorrectIndex) };
+        var moved = new int[count];
+        for (var at = 0; at < count; at++)
+            moved[from[at]] = at;
+        return moved;
+    }
+
+    /// <summary>
+    /// A rival's Cursed Question, while the current question hasn't come up yet (a battle beat): it goes back unasked and one
+    /// of the wanted difficulty comes up in its place (the first not asked yet; none left, any other not asked yet).
+    /// </summary>
+    public void SwapCurrentFor(Difficulty wanted)
+    {
+        var next = NextIndex(wanted, except: _current);
+        if (next >= 0)
+            _current = next;
     }
 
     public void LockOut(DateTimeOffset until) => LockedOutUntil = until;

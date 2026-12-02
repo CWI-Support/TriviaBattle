@@ -5,8 +5,10 @@
 //     and what's armed (a Fireball ready, a Shield or Mirror Shield up, Lucky Dice ready). A Freeze shows on the
 //     hourglass instead (DungeonView.enemy), which thaws by itself: a mark here would need a redraw to go away.
 //   - a pop over the monster strip when one is used ("POTION! Ann +50 HP"), once per use, and on the screen of a
-//     rival a Fog Bomb or Tiny Hourglass came at (noticeSabotage: "FOGGED!", "BLOCKED!" when their Shield soaked it,
-//     "REFLECTED!" when their Mirror Shield sent it back: the thrower's own pop then says it came back at them)
+//     rival one was thrown at (a Fog Bomb, Tiny Hourglass, Shuffle Hex or Cursed Question; noticeSabotage: "FOGGED!",
+//     "HEXED!", "BLOCKED!" when their Shield soaked it, "REFLECTED!" when their Mirror Shield sent it back: the thrower's
+//     own pop then says it came back at them). The hex's swap and the curse's mark are drawn on the question
+//     (DungeonEncounter).
 // Finding one is part of the battle beat (DungeonBattle.stamps: LOOT!). The 50/50's hidden answers are
 // drawn by DungeonView.station (is-eliminated); the Time Crystal's seconds show as the clock's "+20s".
 // Needs ui.js, theme.js, pixel-sprites.js and dungeon-view.js on the page. Styles: css/dungeon-powerups.css.
@@ -26,6 +28,8 @@ const DungeonPowerUps = {
             case 'TinyHourglass': return Theme.text('dungeon.powerUpTinyHourglass');
             case 'MirrorShield': return Theme.text('dungeon.powerUpMirrorShield');
             case 'LuckyDice': return Theme.text('dungeon.powerUpLuckyDice');
+            case 'ShuffleHex': return Theme.text('dungeon.powerUpShuffleHex');
+            case 'CursedQuestion': return Theme.text('dungeon.powerUpCursedQuestion');
             default: return UI.escape(kind);
         }
     },
@@ -71,9 +75,9 @@ const DungeonPowerUps = {
     },
 
     /**
-     * A rival's Fog Bomb or Tiny Hourglass that came at you (delve.lastSabotage), once: "FOGGED! Ann threw a Fog
-     * Bomb", "BLOCKED!" when your Shield soaked it, or "REFLECTED!" when your Mirror Shield sent it back at them. The
-     * fog itself is drawn on the answers (DungeonEncounter). Your own, bounced back at you (sabotage.bounced), is your
+     * A rival's power-up that came at you (delve.lastSabotage), once: "FOGGED! Ann threw a Fog Bomb", "HEXED!", "CURSED!",
+     * "BLOCKED!" when your Shield soaked it, or "REFLECTED!" when your Mirror Shield sent it back at them. The fog, the
+     * hex's swap and the curse's mark are drawn on the question (DungeonEncounter). Your own, bounced back at you (sabotage.bounced), is your
      * use's pop instead ("Bob's Mirror Shield sent it back at you!"), which comes up at the same moment.
      */
     noticeSabotage(key, delve, delay = 0) {
@@ -84,8 +88,7 @@ const DungeonPowerUps = {
         const values = { name: sabotage.fromName, powerUp: Theme.raw(DungeonPowerUps.name(sabotage.powerUp)) };
         const title = sabotage.reflected ? Theme.text('dungeon.sabotageReflected', values)
             : sabotage.blocked ? Theme.text('dungeon.sabotageBlocked', values)
-            : sabotage.powerUp === 'FogBomb' ? Theme.text('dungeon.sabotageFog', values)
-            : Theme.text('dungeon.sabotageTiny', values);
+            : DungeonPowerUps.sabotageTitle(sabotage.powerUp, values);
         const icon = sabotage.reflected ? 'MirrorShield' : sabotage.blocked ? 'Shield' : sabotage.powerUp;
         const detail = sabotage.reflected ? Theme.text('dungeon.sabotageReflectedFrom', values) : Theme.text('dungeon.sabotageFrom', values);
         DungeonView.effect(key, `
@@ -94,6 +97,16 @@ const DungeonPowerUps = {
                 <div class="dg-pu-pop-name">${title}</div>
                 <div class="dg-pu-pop-detail">${detail}</div>
             </div>`, 1800, delay);
+    },
+
+    /** The big word on your screen when a rival's power-up lands on you. Literal keys, so ThemeFilesTests can check them. */
+    sabotageTitle(kind, values) {
+        switch (kind) {
+            case 'FogBomb': return Theme.text('dungeon.sabotageFog', values);
+            case 'ShuffleHex': return Theme.text('dungeon.sabotageHex', values);
+            case 'CursedQuestion': return Theme.text('dungeon.sabotageCurse', values);
+            default: return Theme.text('dungeon.sabotageTiny', values);
+        }
     },
 
     /** "POTION!" with what it did underneath. */
@@ -110,9 +123,13 @@ const DungeonPowerUps = {
             case 'PhoneAFriend': detail = Theme.text('dungeon.usedPhoneAFriend', values); break;
             case 'FogBomb':
             case 'TinyHourglass':
+            case 'ShuffleHex':
+            case 'CursedQuestion':
                 detail = use.reflected ? Theme.text('dungeon.usedReflected', values)
                     : use.blocked ? Theme.text('dungeon.usedBlocked', values)
                     : use.powerUp === 'FogBomb' ? Theme.text('dungeon.usedFogBomb', values)
+                    : use.powerUp === 'ShuffleHex' ? Theme.text('dungeon.usedShuffleHex', values)
+                    : use.powerUp === 'CursedQuestion' ? Theme.text('dungeon.usedCursedQuestion', values)
                     : Theme.text('dungeon.usedTinyHourglass', values);
                 break;
             case 'MirrorShield': detail = Theme.text('dungeon.usedMirrorShield', values); break;
@@ -161,6 +178,14 @@ Object.assign(PixelSprites.SPRITES, {
     'icon-pu-TinyHourglass': {
         palette: { k: '#000000', w: '#c9b38a', s: '#ffd23f', r: '#ff3b3b' },
         rows: ['..kkkkk..', '..kssskr.', '...ksk.r.', '....k..r.', '...kwk.r.', '..kwwwk..', '..kkkkk..'],
+    },
+    'icon-pu-ShuffleHex': { // crossed arrows, in hex purple
+        palette: { k: '#000000', p: '#c58bff', P: '#7a3fd0' },
+        rows: ['......kk.', 'kkk..kppk', 'pppk.kPpk', '..kpkk.k.', '...kPk...', '..kpkk.k.', 'pppk.kPpk', 'kkk..kppk', '......kk.'],
+    },
+    'icon-pu-CursedQuestion': { // a smouldering purple question mark
+        palette: { k: '#000000', p: '#b56bff', w: '#f3e3ff' },
+        rows: ['..kkkkk..', '.kpwpppk.', 'kppkkkppk', '.kk..kppk', '....kppk.', '...kppk..', '...kppk..', '....kk...', '...kppk..', '...kkkk..'],
     },
     'icon-pu-MirrorShield': {
         palette: { k: '#000000', y: '#ffd23f', s: '#b8e6ff', S: '#5fa8d8', w: '#ffffff' },

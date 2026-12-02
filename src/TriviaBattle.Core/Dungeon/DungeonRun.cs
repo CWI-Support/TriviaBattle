@@ -131,6 +131,20 @@ public sealed class DungeonRun
         return mix.Keys.Last();
     }
 
+    /// <summary>
+    /// The difficulty of the question an adventurer moves on to after an answer (or the hourglass running out): a hard one
+    /// when a rival's Cursed Question is waiting for it (marked as cursed), otherwise their floor's mix (<see cref="NextDifficulty"/>).
+    /// Asked just before the answer is recorded, so the question it's for is the next number.
+    /// </summary>
+    public Difficulty? DifficultyAfterAnswer(string ownerId)
+    {
+        var adventurer = _adventurers[ownerId];
+        if (!adventurer.CursePending)
+            return NextDifficulty(ownerId);
+        adventurer.Cursed(_streams[ownerId].CurrentNumber + 1);
+        return Difficulty.Hard;
+    }
+
     public IReadOnlyCollection<Delve> Delves => _delves.Values;
     public IReadOnlyCollection<Adventurer> Adventurers => _adventurers.Values;
 
@@ -405,7 +419,7 @@ public sealed class DungeonRun
         {
             // In a party the rest wait for them, and they go on to the next floor together.
             var going = PartyOf(partyId).Where(a => offered.Contains(a) || (!a.IsAway && !a.IsOut)).ToList();
-            StartRegroup(partyId, going, RegroupAfter.FloorRewards, now);
+            StartRegroup(partyId, going, RegroupAfter.FloorRewards, now, waitingFrom: opensAt); // the rest wait from the cards' coming up
         }
         return offered;
     }
@@ -417,10 +431,12 @@ public sealed class DungeonRun
 
     /// <summary>
     /// A party's <paramref name="members"/> are going their own ways for a while (<paramref name="after"/>): from now on
-    /// whoever's done waits for the rest (their question and hourglass wait), so they go on together. A party of one has
-    /// nobody to wait for, and doesn't regroup.
+    /// whoever's done waits for the rest (their question and hourglass wait), so they go on together. Anyone with nothing
+    /// to do in it (a floor's rewards they didn't earn) waits from <paramref name="waitingFrom"/>. A party of one has nobody
+    /// to wait for, and doesn't regroup.
     /// </summary>
-    private void StartRegroup(string partyId, IReadOnlyList<Adventurer> members, RegroupAfter after, DateTimeOffset now)
+    private void StartRegroup(string partyId, IReadOnlyList<Adventurer> members, RegroupAfter after, DateTimeOffset now,
+        DateTimeOffset? waitingFrom = null)
     {
         if (members.Count < 2)
             return;
@@ -428,17 +444,20 @@ public sealed class DungeonRun
         var regroup = new Regroup(partyId, _delves[partyId].Floor, after, members.Select(m => m.OwnerId).ToList(), now);
         foreach (var member in members)
         {
-            member.JoinRegroup(regroup);
+            var busy = member.IsChoosing || member.Minigame != null || member.Fork != null;
+            member.JoinRegroup(regroup, busy ? null : waitingFrom ?? now);
             member.StopHourglass();
         }
     }
 
     /// <summary>
-    /// Someone in a regroup is done with their part (their mini game's over, or they've picked their reward): once everyone
-    /// in it is, the party goes on together, <paramref name="afterSeconds"/> from now (a pick's own moment plays first).
+    /// Someone in a regroup is done with their part (their mini game's over, or they've picked their reward): they wait from
+    /// <paramref name="afterSeconds"/> from now (a pick's own moment plays first), and once everyone in it is done the party
+    /// goes on together then.
     /// </summary>
-    private void DoneInRegroup(Regroup regroup, DateTimeOffset now, double afterSeconds = 0)
+    private void DoneInRegroup(Adventurer member, Regroup regroup, DateTimeOffset now, double afterSeconds = 0)
     {
+        member.WaitFrom(now + TimeSpan.FromSeconds(afterSeconds));
         if (regroup.ArrivesAt != null || MembersOf(regroup).Any(a => !a.IsWaitingForParty))
             return; // someone's still busy: this one waits with the others
         regroup.Ready(now + TimeSpan.FromSeconds(afterSeconds));
@@ -534,7 +553,7 @@ public sealed class DungeonRun
         // In a regrouping party it waits (they're still away) until everyone's done: the party goes on together, once this
         // pick's own moment has played.
         if (adventurer.Regroup is { } regroup)
-            DoneInRegroup(regroup, now, Rewards.BeatSeconds);
+            DoneInRegroup(adventurer, regroup, now, Rewards.BeatSeconds);
         AfterTurn(stream, now);
         return (taken, seconds);
     }
@@ -787,7 +806,7 @@ public sealed class DungeonRun
                 if (earnsReward)
                     OfferRewardsTo(adventurer, DelveOf(adventurer).Floor, now, forMinigame: true);
                 else
-                    DoneInRegroup(regroup, now);
+                    DoneInRegroup(adventurer, regroup, now);
                 continue;
             }
             // The room behind a fork's door: the boss is next, and it hasn't been seen yet. Its entrance plays first.
@@ -1032,12 +1051,12 @@ public sealed class DungeonRun
     {
         PowerUp.TimeCrystal => IsSolo,
         PowerUp.PhoneAFriend => PartyOf(adventurer.PartyId).Count > 1,
-        PowerUp.FogBomb or PowerUp.TinyHourglass => _adventurers.Values.Any(a => a.PartyId != adventurer.PartyId),
+        _ when powerUp.IsAimedAtRival() => _adventurers.Values.Any(a => a.PartyId != adventurer.PartyId),
         _ => true,
     };
 
     /// <summary>
-    /// A rival a Fog Bomb or Tiny Hourglass can be aimed at: still playing, on their feet and in the fight (not in a
+    /// A rival a power-up can be aimed at (one <see cref="PowerUps.IsAimedAtRival"/>): still playing, on their feet and in the fight (not in a
     /// mini game or picking a reward). The match engine aims at the one of these with the most points.
     /// </summary>
     public bool CanBeSabotaged(Adventurer rival) => !rival.IsOut && !rival.IsDowned && !rival.IsAway && !IsDone(rival.PartyId);
@@ -1113,7 +1132,7 @@ public sealed class DungeonRun
     /// downed, or it has nobody to go to (Phone a Friend with no teammate free, a rival's one with no rival to
     /// aim at): then they keep it. A Time Crystal's seconds are for the match engine to add to the clock.
     /// </summary>
-    /// <param name="rivalOwnerId">For a Fog Bomb or Tiny Hourglass: the leading rival, picked by the match engine (it
+    /// <param name="rivalOwnerId">For one aimed at a rival (a Fog Bomb, a Shuffle Hex...): the leading rival, picked by the match engine (it
     /// keeps the scores); null if there's none to aim at (see <see cref="CanBeSabotaged"/>).</param>
     public PowerUpUse? UsePowerUp(string ownerId, DateTimeOffset now, string? rivalOwnerId = null)
     {
@@ -1125,7 +1144,7 @@ public sealed class DungeonRun
         if (powerUp == PowerUp.PhoneAFriend && friend == null)
             return null; // nobody free to call: they keep it
         var rival = rivalOwnerId != null ? _adventurers.GetValueOrDefault(rivalOwnerId) : null;
-        if (powerUp is PowerUp.FogBomb or PowerUp.TinyHourglass && rival == null)
+        if (powerUp.IsAimedAtRival() && rival == null)
             return null; // nobody to aim it at: they keep it
 
         adventurer.DropHeld();
@@ -1136,7 +1155,7 @@ public sealed class DungeonRun
                 friend.AnswerFor(ownerId);
                 friend.StopHourglass(); // their own question waits while they help
                 return adventurer.RecordPowerUp(powerUp, friend.OwnerId, 0, revived: false);
-            case PowerUp.FogBomb or PowerUp.TinyHourglass:
+            case PowerUp.FogBomb or PowerUp.TinyHourglass or PowerUp.ShuffleHex or PowerUp.CursedQuestion:
             {
                 // The rival's Shield soaks it; their Mirror Shield sends it back to land on the thrower.
                 var outcome = rival!.MeetSabotage(powerUp, ownerId, now);
@@ -1178,20 +1197,55 @@ public sealed class DungeonRun
     }
 
     /// <summary>
-    /// A Fog Bomb or Tiny Hourglass lands on <paramref name="victim"/> (the rival it was thrown at, or the thrower when a
-    /// Mirror Shield sent it back). A Fog Bomb blurs from when their question is up: thrown during their battle beat, it
-    /// waits for the next one.
+    /// A rival's power-up lands on <paramref name="victim"/> (the rival it was thrown at, or the thrower when a Mirror Shield
+    /// sent it back). A Fog Bomb blurs from when their question is up: thrown during their battle beat, it waits for the
+    /// next one. A Shuffle Hex waits for their question to have been up a moment (<see cref="HexesDue"/>). A Cursed Question
+    /// is the next one to come up: during a battle beat the one about to come up turns into a hard one now; with their
+    /// question up, it's the one after it (<see cref="DifficultyAfterAnswer"/>).
     /// </summary>
     private void LandSabotage(PowerUp powerUp, Adventurer victim, DateTimeOffset now)
     {
-        if (powerUp == PowerUp.TinyHourglass)
+        var stream = _streams[victim.OwnerId];
+        var shownAt = stream.CurrentShownAt ?? now;
+        switch (powerUp)
         {
-            victim.HalveHourglass(now);
-            return;
+            case PowerUp.TinyHourglass:
+                victim.HalveHourglass(now);
+                break;
+            case PowerUp.ShuffleHex:
+                victim.Hex();
+                break;
+            case PowerUp.CursedQuestion when shownAt > now:
+                stream.SwapCurrentFor(Difficulty.Hard);
+                victim.Cursed(stream.CurrentNumber);
+                break;
+            case PowerUp.CursedQuestion:
+                victim.CurseNext();
+                break;
+            default: // a Fog Bomb
+                var from = shownAt > now ? shownAt : now;
+                victim.Fog(from, from + TimeSpan.FromSeconds(_settings.FogBombSeconds));
+                break;
         }
-        var shownAt = _streams[victim.OwnerId].CurrentShownAt ?? now;
-        var from = shownAt > now ? shownAt : now;
-        victim.Fog(from, from + TimeSpan.FromSeconds(_settings.FogBombSeconds));
+    }
+
+    /// <summary>
+    /// Shuffle Hexes landing: anyone with one waiting whose question has been up <see cref="DungeonSettings.ShuffleHexAfterSeconds"/>
+    /// (and is on their screen: not away, not downed, not answering a teammate's call) has its answers swapped now, every one of
+    /// them moved. Returns them.
+    /// </summary>
+    public IReadOnlyList<Adventurer> HexesDue(DateTimeOffset now)
+    {
+        var after = TimeSpan.FromSeconds(_settings.ShuffleHexAfterSeconds);
+        var due = _adventurers.Values
+            .Where(a => a.HexPending && !a.IsAway && !a.IsDowned && a.AnsweringFor == null && _streams[a.OwnerId].CurrentShownAt + after <= now)
+            .ToList();
+        foreach (var victim in due)
+        {
+            var stream = _streams[victim.OwnerId];
+            victim.Hexed(stream.CurrentNumber, stream.ShuffleCurrent(_random), now);
+        }
+        return due;
     }
 
     /// <summary>
@@ -1415,6 +1469,34 @@ public sealed class DungeonRun
         if (quip != null)
             adventurer.Hear(quip);
         return quip;
+    }
+
+    /// <summary>
+    /// Q.U.E.R.I.E. to everyone waiting for their party (a regroup whose party isn't all done yet), about whoever they're
+    /// waiting for, still picking or still playing: once they've waited <see cref="QuerieSettings.WaitQuipAfterSeconds"/>
+    /// (a wait that's over sooner gets nothing), then now and then while it lasts (<see cref="Querie.ReactToWait"/>).
+    /// Returns his remarks, each heard by its waiter alone.
+    /// </summary>
+    public IReadOnlyList<Quip> CommentateWaits(DateTimeOffset now)
+    {
+        if (_querie == null)
+            return [];
+        var quips = new List<Quip>();
+        var after = TimeSpan.FromSeconds(_settings.Querie.WaitQuipAfterSeconds);
+        foreach (var waiter in _adventurers.Values.Where(a => a.IsWaitingForParty && a.Regroup!.ArrivesAt == null && now >= a.WaitingSince + after))
+        {
+            var busy = MembersOf(waiter.Regroup!).Where(a => !a.IsWaitingForParty).ToList();
+            // Still playing beats still picking (it'll take longer); name only the ones doing that.
+            var playing = busy.Any(a => a.Minigame != null);
+            var names = busy.Where(a => (a.Minigame != null) == playing).Select(a => _names.GetValueOrDefault(a.OwnerId, a.OwnerId)).ToList();
+            var first = !(waiter.LastQuip?.At >= waiter.WaitingSince); // nothing said to them yet this wait
+            if (_querie.ReactToWait(waiter.OwnerId, names, playing, first, now) is { } quip)
+            {
+                waiter.Hear(quip);
+                quips.Add(quip);
+            }
+        }
+        return quips;
     }
 
     /// <summary>Q.U.E.R.I.E. as the doors of a fork come up (at <paramref name="at"/>): his remark for them, if he has one.</summary>

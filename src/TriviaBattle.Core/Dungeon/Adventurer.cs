@@ -154,13 +154,28 @@ public sealed class Adventurer
     /// <summary>In a regroup and done with their part (no mini game left to play, no reward to pick): waiting for the rest.</summary>
     public bool IsWaitingForParty => Regroup != null && !IsChoosing && Minigame == null && Fork == null;
 
-    public void JoinRegroup(Regroup regroup) => Regroup = regroup;
+    /// <summary>In a regroup, when their wait for the rest began (their waiting screen came up); null while they're still busy.</summary>
+    public DateTimeOffset? WaitingSince { get; private set; }
+
+    /// <summary>Into their party's regroup; already done with their part, they wait from <paramref name="waitingFrom"/>.</summary>
+    public void JoinRegroup(Regroup regroup, DateTimeOffset? waitingFrom = null)
+    {
+        Regroup = regroup;
+        WaitingSince = waitingFrom;
+    }
+
+    /// <summary>Done with their part of a regroup: they wait for the rest from <paramref name="at"/> (after a pick, once its moment has played).</summary>
+    public void WaitFrom(DateTimeOffset at) => WaitingSince = at;
 
     /// <summary>Their party's arrival on the next floor began at <paramref name="at"/> (they're still in the regroup until it ends).</summary>
     public void Arrive(DateTimeOffset at) => ArrivedAt = at;
 
-    /// <summary>They've arrived on the next floor with their party: back to the fight.</summary>
-    public void LeaveRegroup() => Regroup = null;
+    /// <summary>They've gone on with their party: back to the fight.</summary>
+    public void LeaveRegroup()
+    {
+        Regroup = null;
+        WaitingSince = null;
+    }
 
     public void ArriveAtFork(Fork fork) => Fork = fork;
 
@@ -479,6 +494,19 @@ public sealed class Adventurer
     /// <summary>A rival's Tiny Hourglass is waiting for their next hourglass (it was stopped when it came): that one runs half as long.</summary>
     public bool TinyHourglassNext { get; private set; }
 
+    /// <summary>A rival's Shuffle Hex is waiting for their question to have been up a moment (DungeonRun.HexesDue lands it).</summary>
+    public bool HexPending { get; private set; }
+
+    /// <summary>The question number a Shuffle Hex swapped the answers of (0 = none), and when: the screen plays the swap then.</summary>
+    public int HexedQuestion { get; private set; }
+    public DateTimeOffset? HexedAt { get; private set; }
+
+    /// <summary>A rival's Cursed Question is waiting for their next question: it'll be a hard one (DungeonRun.DifficultyAfterAnswer).</summary>
+    public bool CursePending { get; private set; }
+
+    /// <summary>The question number a rival's Cursed Question made a hard one (0 = none): the screen marks it as cursed.</summary>
+    public int CursedQuestion { get; private set; }
+
     /// <summary>The last rival's sabotage that came at them (null before the first).</summary>
     public Sabotage? LastSabotage { get; private set; }
 
@@ -515,6 +543,32 @@ public sealed class Adventurer
     {
         FogFrom = from;
         FogUntil = until;
+    }
+
+    /// <summary>A rival's Shuffle Hex landed: it swaps their answers once their question has been up a moment.</summary>
+    public void Hex() => HexPending = true;
+
+    /// <summary>
+    /// The hex swapped the answers of their question <paramref name="questionNumber"/> (<paramref name="moved"/>: where each
+    /// went). A 50/50 on it keeps the same answers crossed out, wherever they are now.
+    /// </summary>
+    public void Hexed(int questionNumber, IReadOnlyList<int> moved, DateTimeOffset at)
+    {
+        HexPending = false;
+        HexedQuestion = questionNumber;
+        HexedAt = at;
+        if (HiddenOnQuestion == questionNumber)
+            HiddenAnswers = HiddenAnswers.Select(old => moved[old]).ToList();
+    }
+
+    /// <summary>A rival's Cursed Question landed while their question was up: their next one is the cursed one.</summary>
+    public void CurseNext() => CursePending = true;
+
+    /// <summary>Their question <paramref name="questionNumber"/> is the cursed one (a hard one).</summary>
+    public void Cursed(int questionNumber)
+    {
+        CursePending = false;
+        CursedQuestion = questionNumber;
     }
 
     /// <summary>

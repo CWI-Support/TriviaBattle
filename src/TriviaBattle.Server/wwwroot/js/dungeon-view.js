@@ -411,6 +411,8 @@ const DungeonView = {
         if (!quip || (!ahead && serverNow < quip.atMs) || serverNow - quip.atMs >= DungeonView.QUIP_MS) return null;
         // Something newer of theirs has happened since (their next answer's fight): that's the line now, not this remark.
         if (you.beat && you.beat.startedAtMs > quip.atMs) return null;
+        // A remark about who they're waiting for belongs on the waiting screen: once the party has gone on, it's stale.
+        if (quip.moment?.startsWith('Waiting') && !(you.regroup && !you.regroup.arrived)) return null;
         return {
             html: `<span class="dg-querie ${quip.aboutYou ? 'is-big' : 'is-aside'}" style="--said0: ${Math.round(quip.atMs - serverNow)}ms">`
                 + PixelSprites.html('host-querie', 'dg-querie-face')
