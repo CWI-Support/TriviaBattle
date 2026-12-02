@@ -530,6 +530,10 @@ const DungeonView = {
         if (DungeonRewards.showing(you, serverNow))
             return DungeonRewards.station(match, you, serverNow, top, plate);
 
+        // In a party after a floor's boss: waiting for the others to pick theirs, then on to the next floor together.
+        if (DungeonRewards.waitingShowing(you, serverNow))
+            return DungeonRewards.waiting(match, you, serverNow, top, plate);
+
         // Between questions: the fight takes the whole screen above your plate (what just happened plays out),
         // with where you are (floor, trail, time) floating across its top.
         if (DungeonBattle.isPlaying(you, serverNow)) {

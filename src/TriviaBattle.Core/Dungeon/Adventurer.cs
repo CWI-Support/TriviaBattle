@@ -136,10 +136,31 @@ public sealed class Adventurer
     public Fork? Fork { get; private set; }
 
     /// <summary>
-    /// Away from the fight: choosing a reward, at a fork, or playing a mini game (a special room is one). Their question
-    /// waits, the monster's hourglass stops, and the arcade clock stops for everyone (DungeonRun.ClockStopped).
+    /// Their party getting back together (<see cref="Dungeon.Regroup"/>) after a floor's rewards, a mini game or a fork's
+    /// room, until they've all gone on together: doing their part, or waiting for the ones who still are. Null otherwise.
     /// </summary>
-    public bool IsAway => IsChoosing || Minigame != null || Fork != null;
+    public Regroup? Regroup { get; private set; }
+
+    /// <summary>When they last arrived on a floor with their party (a regroup's arrival began), or null: the screens play it then.</summary>
+    public DateTimeOffset? ArrivedAt { get; private set; }
+
+    /// <summary>
+    /// Away from the fight: choosing a reward, at a fork, playing a mini game (a special room is one), or waiting for their
+    /// party to finish theirs (a regroup). Their question waits, the monster's hourglass stops, and the arcade clock stops
+    /// for everyone (DungeonRun.ClockStopped).
+    /// </summary>
+    public bool IsAway => IsChoosing || Regroup != null || Minigame != null || Fork != null;
+
+    /// <summary>In a regroup and done with their part (no mini game left to play, no reward to pick): waiting for the rest.</summary>
+    public bool IsWaitingForParty => Regroup != null && !IsChoosing && Minigame == null && Fork == null;
+
+    public void JoinRegroup(Regroup regroup) => Regroup = regroup;
+
+    /// <summary>Their party's arrival on the next floor began at <paramref name="at"/> (they're still in the regroup until it ends).</summary>
+    public void Arrive(DateTimeOffset at) => ArrivedAt = at;
+
+    /// <summary>They've arrived on the next floor with their party: back to the fight.</summary>
+    public void LeaveRegroup() => Regroup = null;
 
     public void ArriveAtFork(Fork fork) => Fork = fork;
 

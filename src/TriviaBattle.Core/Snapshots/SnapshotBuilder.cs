@@ -102,8 +102,10 @@ public static class SnapshotBuilder
         var team = match.Roster.TeamOf(player);
         var stream = match.StreamFor(player);
         var adventurer = match.Dungeon?.FindAdventurer(stream.OwnerId);
-        // Away from the fight (choosing a reward, playing a mini game): the answer buttons do that, so no question is up.
-        var question = match.Phase == MatchPhase.Playing && adventurer is not { IsAway: true } ? stream.CurrentQuestion : null;
+        // Away from the fight (choosing a reward, playing a mini game, waiting for the party to finish theirs): no question
+        // is up. Once a party's arrival on the next floor has begun it's on its way, up as that ends, like after any beat.
+        var away = adventurer is { IsAway: true } && adventurer.Regroup is not { Arrived: true };
+        var question = match.Phase == MatchPhase.Playing && !away ? stream.CurrentQuestion : null;
 
         return new YouView(
             player.StationId,
@@ -126,8 +128,26 @@ public static class SnapshotBuilder
             adventurer?.LastQuip is { } quip
                 ? new QuipView(quip.Number, quip.Moment.ToString(), quip.Text, quip.At.ToUnixTimeMilliseconds(), quip.AboutOwnerId == stream.OwnerId)
                 : null,
-            match.Phase == MatchPhase.Playing && adventurer?.Fork is { } fork ? ToFork(match, fork, stream.OwnerId) : null);
+            match.Phase == MatchPhase.Playing && adventurer?.Fork is { } fork ? ToFork(match, fork, stream.OwnerId) : null,
+            match.Phase == MatchPhase.Playing && adventurer?.Regroup is { } regroup ? ToRegroup(match, regroup) : null);
     }
+
+    /// <summary>
+    /// Dungeon format: their party getting back together, as the station's waiting screen draws it: who's still playing their
+    /// mini game or picking a reward (and until when), what the others picked, and when the party goes on together.
+    /// </summary>
+    private static RegroupView ToRegroup(MatchEngine match, Dungeon.Regroup regroup) => new(
+        regroup.Floor,
+        regroup.After.ToString(),
+        regroup.Members.Select(id =>
+        {
+            var member = match.Dungeon!.FindAdventurer(id)!;
+            var picked = member.LastReward is { } taken && taken.At >= regroup.StartedAt ? taken.Reward : (Dungeon.Reward?)null;
+            return new RegroupMemberView(id, NameOf(match, id), StationOf(match, id), member.Minigame?.Kind.ToString(), member.IsChoosing,
+                ToUnixMs(member.Offer?.EndsAt), picked);
+        }).ToList(),
+        ToUnixMs(regroup.ArrivesAt),
+        regroup.Arrived);
 
     /// <summary>
     /// Dungeon format: the fork they're at before a boss, as the station draws it: the doors, everyone's votes, and once it's
@@ -308,6 +328,12 @@ public static class SnapshotBuilder
             return null;
         var answeredAt = stream.LastAnswer?.PressedAt ?? DateTimeOffset.MinValue;
         var reward = adventurer.LastReward;
+
+        // Their party waited for its floor rewards to be picked, then arrived on the next floor together: the game's opening
+        // again (they run in under FLOOR N), the same moment on every screen in it, until their question comes up.
+        if (adventurer.ArrivedAt is { } arrived && arrived >= answeredAt && shownAt > arrived && !(reward?.At > arrived)
+            && !(adventurer.WatchedKill?.At > arrived))
+            return new BeatView("enter", arrived.ToUnixTimeMilliseconds(), shownAt.ToUnixTimeMilliseconds());
 
         // After the room behind a fork's door: the boss's entrance on its own (the kill before the doors was a plain kill,
         // so it wasn't seen before them), until its first question. A reward picked after it has its own beat.

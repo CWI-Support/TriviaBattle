@@ -70,6 +70,9 @@ public class LoggingMatchBroadcaster(ILogger<LoggingMatchBroadcaster> logger) : 
                 case RewardChosen r:
                     logger.LogInformation("Match {Id}: {Owner} took {Reward}{How}", match.MatchId, r.OwnerId, r.Taken.Reward, r.Taken.Picked ? "" : " (time ran out)");
                     break;
+                case PartyArrived a:
+                    logger.LogInformation("Match {Id}: party {Party} goes on together after {After} (floor {Floor})", match.MatchId, a.PartyId, a.After, a.Floor);
+                    break;
                 case PhotoAsked p:
                     logger.LogInformation("Match {Id}: {Station} said yes to a hero photo", match.MatchId, p.StationId);
                     break;

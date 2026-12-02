@@ -147,7 +147,7 @@ public class DungeonRewardTests
     }
 
     [Fact]
-    public void In_a_party_only_those_who_answered_well_choose_and_the_others_play_on()
+    public void In_a_party_only_those_who_answered_well_choose_and_the_others_wait_for_them()
     {
         var match = Match(GameModeKind.TeamCombinedScore); // Red = A1 + A3, sharing one rat, then one boss
         match.Press("A3", 1, afterSeconds: 1);           // Cat misses: 0 of 1 on floor 1
@@ -156,11 +156,12 @@ public class DungeonRewardTests
 
         Assert.Equal(["A1"], events.OfType<RewardOffered>().Select(e => e.OwnerId));
         Assert.False(match.AdventurerOf("A3").IsChoosing);
-        Assert.Contains(match.Press("A3", 0, afterSeconds: 1), e => e is MonsterHit); // she fights on
+        Assert.True(match.AdventurerOf("A3").IsWaitingForParty); // the party goes on together (RegroupTests)
+        Assert.Empty(match.Press("A3", 0, afterSeconds: 1));
     }
 
     [Fact]
-    public void The_clock_stays_stopped_until_everyone_in_the_party_has_picked()
+    public void The_clock_stays_stopped_until_everyone_in_the_party_has_picked_and_arrived_on_the_next_floor()
     {
         var match = Match(GameModeKind.TeamCombinedScore);
         match.Press("A3", 0, afterSeconds: 1); // the rat
@@ -174,9 +175,10 @@ public class DungeonRewardTests
         match.Wait(1);
         Assert.Equal(endsAt.AddSeconds(3), match.Engine.PhaseEndsAt); // Cat is still choosing: still stopped
         match.Press("A3", NotTime(offers["A3"]), afterSeconds: 2);
+        match.Wait(2.8); // her pick's own moment, then the party arrives on floor 2 (the opening's off here)
         match.Wait(4);
 
-        Assert.Equal(endsAt.AddSeconds(5), match.Engine.PhaseEndsAt); // and running again since she picked
+        Assert.Equal(endsAt + TimeSpan.FromSeconds(7.8), match.Engine.PhaseEndsAt); // and running again since they arrived
     }
 
     // ---------------------------------------------------------------- What each reward does

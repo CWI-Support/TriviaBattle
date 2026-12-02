@@ -20,6 +20,13 @@ public class DungeonOutputTests
     {
         var match = new TestMatch(GameModeKind.FreeForAll, new MatchSettings { Format = GameFormat.Dungeon, MatchSeconds = 300 },
             stations: ["A1"], battleBeats: battleBeats);
+        match.StartPlaying();
+        return (match, Watch(match));
+    }
+
+    /// <summary>The room's lights following a match that's playing.</summary>
+    private RoomOutputCoordinator Watch(TestMatch match)
+    {
         var stations = new StationLayout(Enumerable.Range(1, 4).Select(n => new Station($"A{n}", "A", n, $"Player {n}", "#fff")));
         var buttons = new ButtonMap(
             (from n in Enumerable.Range(1, 4)
@@ -27,9 +34,8 @@ public class DungeonOutputTests
              select new ButtonAssignment(10 + (n - 1) * 4 + answer, $"A{n}", answer))
             .Concat(Enumerable.Range(1, 4).Select(n => new ButtonAssignment(25 + n, $"A{n}", ButtonPress.Action))));
         var coordinator = new RoomOutputCoordinator([_output], buttons, stations, new MatchClock(match));
-        match.StartPlaying();
         coordinator.MatchChanged(match.Engine, [new PhaseChanged(MatchPhase.Playing)], [match.Engine]);
-        return (match, coordinator);
+        return coordinator;
     }
 
     [Fact]
@@ -70,6 +76,19 @@ public class DungeonOutputTests
             coordinator.MatchChanged(match.Engine, match.Press("A1", 0, afterSeconds: 4), [match.Engine]);
 
         Assert.Equal(LightingCue.Boss, _output.Cues["A"]);
+    }
+
+    [Fact]
+    public void Waiting_for_teammates_to_pick_their_floor_rewards_the_buttons_go_dark()
+    {
+        var match = Dungeon.RegroupTests.Party(); // Ann, Bob and Cat
+        var coordinator = Watch(match);
+        match.Engine.GivePowerUp("A2", PowerUp.Shield); // Bob holds one: his action button would light
+
+        coordinator.MatchChanged(match.Engine, Dungeon.RegroupTests.AnnClearsFloorOne(match), [match.Engine]);
+
+        Assert.All(Leds(10, 11, 12, 13), led => Assert.Equal(LedState.On, led));     // Ann picks hers with A, B, C
+        Assert.All(Leds(14, 15, 16, 17, 27), led => Assert.Equal(LedState.Off, led)); // Bob waits for her
     }
 
     private LedState[] Leds(params int[] ids) => ids.Select(id => _output.Leds[id]).ToArray();

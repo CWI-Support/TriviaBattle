@@ -26,7 +26,9 @@ Tests have rewards off unless they pass `rewards: true` (like battle beats).
 Mini games (`Core/Dungeon/Minigames`: a `Minigame` base for the shared timing, one class per game, `MinigameCatalog`):
 every floor reached may have one between two rooms (the pop quiz, questions about your own run, never as the match's first; the hot potato,
 the whole party's at once, a stand-in for anyone playing alone: `DungeonMap.MinigameFor`), loops included (`MinigameChance` in `config/dungeon.json`, at least one every `MinigameEvery` floors, `DungeonMap.MinigameOn`);
-the kill that empties the room before it is `DealtHit.MinigameAhead` and the party plays (`DungeonRun.StartMinigames`). Rules
+the kill that empties the room before it is `DealtHit.MinigameAhead` and the party plays (`DungeonRun.StartMinigames`). In a party, after a floor's rewards, a mini game or a fork's room, whoever's done waits for the rest and the party goes on
+together, every screen at once (`Regroup`, `RegroupAfter`: the next floor's arrival, beat `enter` again; the next monster;
+the boss's entrance). Rules
 stay on the server (the rune lock's needle angle comes from the press time; the chest shuffle's action button is its
 fifth chest, so mini games get the action button before power-ups do). While anyone `IsAway` (a mini game or a reward
 pick) the arcade clock stops (`MatchEngine.HoldTheClock`); screens show it with `UI.matchClock`. A race or a team

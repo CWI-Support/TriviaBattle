@@ -5,6 +5,10 @@
 //   - the pick: after the boss's death beat, the station shows the cards (you.reward), one per answer button,
 //     with the time left to choose. The question waits (you.question is null) until one is picked.
 //   - the moment after a pick (beat kind "reward"): what it gives, big, before the question comes back
+//   - in a party, the waiting screen (you.regroup): after a floor's rewards, a mini game or a fork's room, whoever's done
+//     waits for the rest, seeing who's still playing or choosing and what the others took; once the last is done the
+//     party goes on together: on to the next floor (beat "enter", the game's opening again: js/dungeon-battle.js
+//     opening()), the boss's entrance after a fork's room, or straight to the next monster after a mini game
 //   - the rewards held, as little badges on the player plate and the main screen's lanes (delve.rewards)
 //   - a line on the floor curtain: reward earned, or how close they came (delve.lastTrial)
 // Needs ui.js, theme.js, pixel-sprites.js and dungeon-view.js on the page. Styles: css/dungeon-rewards.css.
@@ -106,6 +110,71 @@ const DungeonRewards = {
             ? DungeonRewards.chosen(match, you, serverNow)
             : DungeonRewards.pick(match, you, serverNow);
         return `<div class="dg-station is-reward">${top}${body}${plate}</div>`;
+    },
+
+    /**
+     * True while this screen waits for its party (you.regroup): done with its own part (DungeonMinigames.showing has a
+     * mini game still on, DungeonRewards.showing a pick and the moment after it), no beat playing, and the party not gone on
+     * yet (then it's the fight's: the arrival on the next floor, the boss's entrance, or the next monster's question).
+     */
+    waitingShowing(you, serverNow) {
+        return !!you.regroup && !you.regroup.arrived && !you.reward && !DungeonBattle.isPlaying(you, serverNow);
+    },
+
+    /**
+     * The waiting screen: everyone in the party with their face and how they're doing: still playing their mini game (or
+     * the room behind the door), still choosing a reward (and the seconds they have left before one's picked for them),
+     * the reward they took, or ready. Once the last is done it says so; after a floor's rewards it goes dark just as the
+     * party arrives (--arrive, css/dungeon-rewards.css): the arrival comes up out of the dark, like the game's opening.
+     */
+    waiting(match, you, serverNow, top, plate) {
+        const regroup = you.regroup;
+        const seed = `${match.matchId}:${you.stationId}:regroup:${regroup.floor}`;
+        const ready = typeof regroup.arrivesAtMs === 'number';
+        const floorRewards = regroup.after === 'FloorRewards';
+        const rows = regroup.party.map(member => {
+            const busy = member.choosing || !!member.playing;
+            const status = member.playing
+                ? Theme.text('dungeon.regroupPlaying', { game: Theme.raw(DungeonMinigames.name(member.playing)) })
+                : member.choosing
+                ? `${Theme.text('dungeon.regroupChoosing')} <b class="dg-regroup-seconds" data-ends-at="${member.pickEndsAtMs}" data-hurry-at="4"></b>`
+                : member.picked
+                    ? `${DungeonRewards.icon(member.picked, 'dg-regroup-icon')}<span>${Theme.text('dungeon.regroupTook', { reward: Theme.raw(DungeonRewards.name(member.picked)) })}</span>`
+                    : Theme.text('dungeon.regroupReady');
+            return `
+                <div class="dg-regroup-member ${busy ? 'is-choosing' : 'is-ready'} ${member.stationId === you.stationId ? 'is-you' : ''}">
+                    ${HeroPhoto.portrait(match, member.stationId, 'dg-regroup-face', '')}
+                    <span class="dg-regroup-name">${UI.escape(member.name)}</span>
+                    <span class="dg-regroup-status">${status}</span>
+                </div>`;
+        }).join('');
+        const title = ready ? Theme.text('dungeon.regroupReadyTitle', {}, seed) : Theme.text('dungeon.regroupTitle', {}, seed);
+        const sub = DungeonRewards.regroupSub(regroup, ready);
+        // Only the arrival on the next floor comes up out of the dark; after a mini game or a room it's straight to the fight.
+        const darkens = ready && floorRewards;
+        return `
+            <div class="dg-station is-reward is-regroup ${darkens ? 'is-ready' : ''}" style="${darkens ? `--arrive: ${Math.round(regroup.arrivesAtMs - serverNow)}ms` : ''}">
+                ${top}
+                <div class="dg-regroup">
+                    <div class="dg-reward-head">
+                        ${PixelSprites.html(floorRewards ? 'icon-chest' : 'icon-hourglass', 'dg-reward-chest')}
+                        <div class="dg-reward-title">${title}</div>
+                        <div class="dg-reward-sub">${sub}</div>
+                    </div>
+                    <div class="dg-regroup-party">${rows}</div>
+                </div>
+                ${plate}
+            </div>`;
+    },
+
+    /** The waiting screen's line under its title: what the party goes on to together, by what it's regrouping after. */
+    regroupSub(regroup, ready) {
+        const values = { floor: regroup.floor };
+        switch (regroup.after) {
+            case 'Minigame': return ready ? Theme.text('dungeon.regroupReadySubMinigame') : Theme.text('dungeon.regroupSubMinigame');
+            case 'ForkRoom': return ready ? Theme.text('dungeon.regroupReadySubForkRoom') : Theme.text('dungeon.regroupSubForkRoom');
+            default: return ready ? Theme.text('dungeon.regroupReadySub', values) : Theme.text('dungeon.regroupSub', values);
+        }
     },
 
     /**

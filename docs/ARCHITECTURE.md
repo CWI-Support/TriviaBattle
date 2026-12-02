@@ -219,6 +219,21 @@ The rules:
   Rewards are read live where the numbers are used (`DamageShare`, `DamageTakenShare`, `FastSecondsOf`, and each class
   power's `...Of`); only Vitality (max HP) and Last Stand (a count, used in `Adventurer.TakeHit`) change state.
   `RewardAmount` is the number each card shows. Screens: `js/dungeon-rewards.js`, `css/dungeon-rewards.css`.
+  **A party goes on together** (`Regroup`, `RegroupAfter`): whenever a party of two or more goes its own ways for a
+  while, `StartRegroup` puts the ones going in one `Regroup` (`Adventurer.Regroup`, part of `IsAway`, so
+  hourglasses stop and the clock holds): `OpenRewards` (`FloorRewards`: the whole party but anyone out of lives or
+  already away), `StartMinigames` (`Minigame`: everyone playing) and `ForksDue` (`ForkRoom`: everyone going through
+  the door). Whoever's done with their part (`IsWaitingForParty`: no mini game left, no reward to pick) waits:
+  `HandlePress` ignores their buttons and their LEDs are off. `DoneInRegroup` (from `MinigamesDue` as a go ends, a
+  winner once they've picked, and from `ChooseReward`) sets `Regroup.ArrivesAt` when the last is done (after a pick,
+  that pick's `BeatSeconds` on). The tick's `DungeonRun.RegroupsDue` (after `MinigamesDue`) then sends them on, every
+  screen at once (`PartyArrived`): after a floor's rewards the arrival on the next floor (`Adventurer.ArrivedAt`, every
+  stream started at `Regroup.EndsAt`, `OpeningBeatSeconds` later: beat `enter`, the opening's drawing), after a fork's
+  room the boss's entrance (`BossEnters` for each, `BossEntered`), after a mini game straight to the next monster; once
+  that's over they all leave it with fresh hourglasses at the same moment. The snapshot sends `YouView.Regroup` (what it's
+  after, who's still playing or choosing and until when, what each took, `ArrivesAtMs`) and the question once the arrival
+  has begun. The station draws the waiting screen (`DungeonRewards.waiting`); after a floor's rewards it goes dark as the
+  arrival begins. A solo player never regroups: they go on when they're done, as before.
 - **Mini games** (`Core/Dungeon/Minigames`, numbers in `MinigameSettings`, `"Game:Dungeon:Minigames"`). `DungeonMap.MinigameOn`
   rolls every floor reached for one by `MinigameChance` (config/dungeon.json), loops included (a loop repeats a floor's
   rooms, not its mini game): its own `Random` from the match's seed and the floor number, so every party meets the same
@@ -253,7 +268,8 @@ The rules:
   a stand-in, fixed per floor by the match's seed (`MinigameCatalog.StandIn`: never the pop quiz). `HandlePress` sends
   answer buttons to `PlayMinigame` (`MinigamePlayed`); the tick's `MinigamesDue` loses those out of time (`MinigameLost`)
   and ends those whose result has shown (`MinigameOver`): a winner gets a reward offer (`RewardOffer.ForMinigame`), the
-  others their question back. **The clock:** while `Adventurer.IsAway` (a mini game, or a reward to pick) for anyone
+  others their question back (in a party they wait for the rest instead, and all face the next monster together: see
+  floor rewards' `Regroup`). **The clock:** while `Adventurer.IsAway` (a mini game, or a reward to pick) for anyone
   (with a clock per side, anyone on that side: `DungeonRun.ClockStoppedFor`, `PartyClock.Hold`),
   `DungeonRun.ClockStopped` is true and `MatchEngine.HoldTheClock` pushes `PhaseEndsAt` back every tick, so everything
   that checks the clock works as normal; `ClockHeldFor` adds it up. Each time a clock stops or starts again the tick
@@ -273,8 +289,10 @@ The rules:
   no walk, no NEXT UP, no boss sounds or main screen banner), and when the room's over `MinigamesDue` plays the boss's
   entrance on its own (`DungeonRun.BossEnters`, `Adventurer.BossEntranceAt`, `BossEntered`): a "boss" beat with
   `BeatView.Entrance`, started `BossCurtainSeconds` back, so the 2D curtain (`DungeonBattle.entrance`), the 3D leap
-  (`showBoss`) and the sounds keep the boss beat's timing without its kill; a reward won in the room comes up after it
-  (`DelveView.BossEntranceAtMs` tells the main screen when to announce the boss). `HandlePress` sends their answer buttons to `DungeonRun.VoteDoor` (`DoorVoted`): A the
+  (`showBoss`) and the sounds keep the boss beat's timing without its kill; alone, a reward won in the room comes up
+  after it. In a party the room's a `Regroup` (`ForkRoom`): a reward won is picked as the room ends, whoever's done
+  waits, and `RegroupsDue` plays the entrance for everyone at once (`DelveView.BossEntranceAtMs` tells the main screen
+  when to announce the boss). `HandlePress` sends their answer buttons to `DungeonRun.VoteDoor` (`DoorVoted`): A the
   first door, B the second, once each, from `VotesFrom`. It's decided when everyone's voted or at `EndsAt` (`Fork.Decide`:
   most votes, a tie to the door voted for first, none at random; `ForkDecided`), and at `RoomFrom` (the door's opened)
   `DungeonRun.ForksDue` starts the room behind it for each of them (`MinigameStarted`). The rooms are mini games that are

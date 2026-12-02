@@ -13,7 +13,8 @@ namespace TriviaBattle.Server.Game;
 /// <list type="bullet">
 ///   <item>Playing: all four on ("press now"), except off during a wrong-answer lockout
 ///         (for the whole team in 2v2 Group) and, in Dungeon format, while a battle beat plays (presses
-///         don't count until the next question is up; QuestionShown brings them back on).</item>
+///         don't count until the next question is up; QuestionShown brings them back on), or while they wait for
+///         teammates to finish their mini game or pick their rewards (a regroup).</item>
 ///   <item>Results: the winners' buttons blink.</item>
 ///   <item>Anything else, or match over: off.</item>
 /// </list>
@@ -90,6 +91,8 @@ public class RoomOutputCoordinator(
             return LedState.Off;
         if (adventurer.Fork != null)
             return LedState.Off; // at a fork before a boss: only A and B (the doors) do anything
+        if (adventurer.IsWaitingForParty)
+            return LedState.Off; // waiting for teammates to finish (a regroup): nothing to press
         if (adventurer.Minigame is { } game)
             return game.UsesActionButton && game.FinishedAt == null ? LedState.On : LedState.Off;
         return adventurer is { Held: not null, IsDowned: false } ? LedState.On : LedState.Off;
@@ -104,6 +107,8 @@ public class RoomOutputCoordinator(
                 var stream = match.StreamFor(player);
                 if (match.ClockOf(stream.OwnerId) is { IsDone: true })
                     return LedState.Off; // their side's time is up (a race, a battle): the buttons do nothing now
+                if (match.Dungeon?.FindAdventurer(stream.OwnerId) is { IsWaitingForParty: true })
+                    return LedState.Off; // waiting for teammates to finish (a regroup; PartyArrived, QuestionShown bring them back)
                 var beatPlaying = stream.CurrentShownAt > now;
                 return stream.LockedOutUntil == null && !beatPlaying ? LedState.On : LedState.Off;
 

@@ -41,7 +41,10 @@
 // Bosses: boss (a kill that empties the room before the boss's: its entrance), charged (a boss at full
 // charge lands its big blow on a miss), stagger (a right answer at full charge staggers it).
 // Floor rewards: reward (the cards to pick from after a boss), rewarded (the moment after picking one: card C, Mastery,
-// lights up as the others fall away, then the reward big, then it fades for the question).
+// lights up as the others fall away, then the reward big, then it fades for the question). In a party: regroup (you wait
+// while Bob picks his; Cat took Might), regroup-ready (everyone has picked: it goes dark as the party arrives on the next
+// floor; the arrival itself is the opening, kind=opening); &after=Minigame (ForkRoom): the wait after a mini game (a fork's
+// room), Bob still playing his go.
 // poisonkill: the Healer's poison kills the monster between answers (its own kill beat, no blow).
 // kill ends on NEXT UP (the next monster's bar); roomclear: a kill that emptied the room (ROOM 2 OF 2: the walk,
 // the dungeon scrolling past to the next room's monster); teamkill: a teammate (Cat) lands the kill and your knight watches.
@@ -72,7 +75,7 @@
 //                                    boss's charge at that step (0-based, of 3; 2 = full charge)
 
 const KINDS = ['hit', 'crit', 'combo', 'party', 'revive', 'kill', 'roomclear', 'teamkill', 'floor', 'boss', 'hurt', 'slow', 'downed', 'fireball', 'loot', 'blocked',
-    'splash', 'heal', 'poison', 'poisonkill', 'patron', 'reveal', 'peek', 'armour', 'charged', 'stagger', 'reward', 'rewarded', 'runelock', 'runelock-won', 'runelock-lost', 'runeecho', 'chestshuffle', 'chestshuffle-found', 'chestshuffle-lost', 'ringpuzzle', 'ringpuzzle-solved', 'ringpuzzle-won', 'tuner', 'tuner-won', 'popquiz', 'popquiz-wrong', 'popquiz-won', 'hotpotato', 'hotpotato-wait', 'hotpotato-boom', 'hotpotato-blasted', 'fork', 'fork-party', 'fork-open', 'treasure', 'treasure-wrong', 'treasure-won', 'trap', 'trap-miss', 'trap-won', 'bossentrance', 'highstakes', 'highstakes-bet', 'highstakes-won', 'highstakes-lost', 'highstakes-passed', 'mirror', 'dice', 'snakeeyes', 'armored', 'vampire', 'out', 'opening'];
+    'splash', 'heal', 'poison', 'poisonkill', 'patron', 'reveal', 'peek', 'armour', 'charged', 'stagger', 'reward', 'rewarded', 'regroup', 'regroup-ready', 'runelock', 'runelock-won', 'runelock-lost', 'runeecho', 'chestshuffle', 'chestshuffle-found', 'chestshuffle-lost', 'ringpuzzle', 'ringpuzzle-solved', 'ringpuzzle-won', 'tuner', 'tuner-won', 'popquiz', 'popquiz-wrong', 'popquiz-won', 'hotpotato', 'hotpotato-wait', 'hotpotato-boom', 'hotpotato-blasted', 'fork', 'fork-party', 'fork-open', 'treasure', 'treasure-wrong', 'treasure-won', 'trap', 'trap-miss', 'trap-won', 'bossentrance', 'highstakes', 'highstakes-bet', 'highstakes-won', 'highstakes-lost', 'highstakes-passed', 'mirror', 'dice', 'snakeeyes', 'armored', 'vampire', 'out', 'opening'];
 const CLASS_KINDS = { splash: 'wizard', heal: 'healer', poison: 'healer', poisonkill: 'healer', patron: 'warlock', reveal: 'warlock', peek: 'ranger', armour: 'tank', combo: 'pugilist' };
 const RANGER_PEEK_MS = 1500;
 // ?long: a long question and long answers (the admin editor allows 250 and 80 letters), to check they shrink to fit.
@@ -80,7 +83,7 @@ const LONG_QUESTION = {
     text: 'In the 1985 film Back to the Future, what speed in miles per hour does the DeLorean have to reach before it travels through time?',
     answers: ['Eighty-eight miles per hour', 'One hundred and twenty-one', 'Sixty-six, like the highway', 'It depends entirely on how much plutonium the flux capacitor gets'],
 };
-const BEAT_MS = { out: 1700, kill: 2000, roomclear: 3000, teamkill: 2000, loot: 2000, poisonkill: 2000, floor: 3000, boss: 5000, hurt: 1700, slow: 1700, downed: 1700, blocked: 1700, charged: 1700, reward: 4000, rewarded: 2800, runelock: 9000, runeecho: 9000, chestshuffle: 10000, 'chestshuffle-found': 8000, 'chestshuffle-lost': 3600, ringpuzzle: 9000, 'ringpuzzle-solved': 5000, 'ringpuzzle-won': 4600, tuner: 12000, 'tuner-won': 3600, popquiz: 9000, 'popquiz-wrong': 4000, 'popquiz-won': 4600, hotpotato: 10000, 'hotpotato-wait': 5000, 'hotpotato-boom': 3600, 'hotpotato-blasted': 3600, fork: 10000, 'fork-party': 10000, 'fork-open': 4000, treasure: 14000, 'treasure-wrong': 4000, 'treasure-won': 4600, trap: 9000, 'trap-miss': 4000, 'trap-won': 4200, bossentrance: 3720, highstakes: 12000, 'highstakes-bet': 8000, 'highstakes-won': 4600, 'highstakes-lost': 3600, 'highstakes-passed': 3600, mirror: 1700, vampire: 1700, opening: 4300, 'runelock-won': 3600, 'runelock-lost': 3600 }; // others (hits) 1500
+const BEAT_MS = { out: 1700, kill: 2000, roomclear: 3000, teamkill: 2000, loot: 2000, poisonkill: 2000, floor: 3000, boss: 5000, hurt: 1700, slow: 1700, downed: 1700, blocked: 1700, charged: 1700, reward: 4000, rewarded: 2800, regroup: 5000, 'regroup-ready': 2600, runelock: 9000, runeecho: 9000, chestshuffle: 10000, 'chestshuffle-found': 8000, 'chestshuffle-lost': 3600, ringpuzzle: 9000, 'ringpuzzle-solved': 5000, 'ringpuzzle-won': 4600, tuner: 12000, 'tuner-won': 3600, popquiz: 9000, 'popquiz-wrong': 4000, 'popquiz-won': 4600, hotpotato: 10000, 'hotpotato-wait': 5000, 'hotpotato-boom': 3600, 'hotpotato-blasted': 3600, fork: 10000, 'fork-party': 10000, 'fork-open': 4000, treasure: 14000, 'treasure-wrong': 4000, 'treasure-won': 4600, trap: 9000, 'trap-miss': 4000, 'trap-won': 4200, bossentrance: 3720, highstakes: 12000, 'highstakes-bet': 8000, 'highstakes-won': 4600, 'highstakes-lost': 3600, 'highstakes-passed': 3600, mirror: 1700, vampire: 1700, opening: 4300, 'runelock-won': 3600, 'runelock-lost': 3600 }; // others (hits) 1500
 const BOSS_KINDS = ['charged', 'stagger', 'bossentrance'];  // fought against the boss (so is any kind with ?charge=)
 const BOSS_CHARGE_STEPS = 3;                // the server's default (Game:Dungeon:BossChargeSteps)
 const QUESTION_MS = 1500; // the question shown between two beats in the loop
@@ -344,6 +347,21 @@ function fakeState(kind, startedAt, question) {
                         choices: [{ reward: 'Vitality', amount: 25 }, { reward: 'Focus', amount: 1 }, { reward: 'Mastery', amount: MASTERY[hero] }] };
         Object.assign(delve.rewards.at(-1), { amount: MASTERY[hero], offer, choice: 2 });
     }
+    // In a party after a floor's boss: you wait (the floor beat has ended, no question) while Bob picks his reward (or,
+    // ready, everyone has: the party arrives on floor 3 two seconds in).
+    if (kind.startsWith('regroup')) {
+        // &after=Minigame (or ForkRoom): after a mini game (or a fork's room), Bob's still playing his go instead of picking.
+        const ready = kind === 'regroup-ready';
+        const after = params.get('after') || 'FloorRewards';
+        const playing = !ready && after !== 'FloorRewards' ? (after === 'ForkRoom' ? 'Trap' : 'RuneLock') : null;
+        you.beat = { kind: 'floor', startedAtMs: startedAt - 3000, endsAtMs: startedAt };
+        you.question = null;
+        you.regroup = { floor: 3, after, arrived: false, arrivesAtMs: ready ? startedAt + 2000 : null,
+                        party: [{ ownerId: 'A1', name: 'Ann', stationId: 'A1', playing: null, choosing: false, pickEndsAtMs: null, picked: null },
+                                { ownerId: 'A2', name: 'Bob', stationId: 'A2', playing, choosing: !ready && !playing,
+                                  pickEndsAtMs: ready || playing ? null : startedAt + 9000, picked: ready ? 'Vitality' : null },
+                                { ownerId: 'A3', name: 'Cat', stationId: 'A3', playing: null, choosing: false, pickEndsAtMs: null, picked: 'Might' }] };
+    }
     if (kind === 'poisonkill') you.beat.byPoison = true; // nobody answered: the party's poison did it (delve.lastHit)
     if (kind === 'teamkill') Object.assign(you.beat, { by: 'Cat', hit }); // Cat's blow, carried on the beat
     if (kind === 'roomclear') { // the kill emptied room 1: the one in front is room 2's first, nothing beaten there yet
@@ -557,7 +575,7 @@ function fakeState(kind, startedAt, question) {
 
     const match = { matchId: 'dev', category: 'Movies', earnsTime: true, phaseEndsAtMs: Date.now() + 75000,
                     clockStoppedLeftMs: kind.startsWith('runelock') || kind === 'runeecho' || kind.startsWith('chestshuffle') || kind.startsWith('ringpuzzle') || kind.startsWith('tuner') || kind.startsWith('popquiz') || kind.startsWith('hotpotato')
-                        || /^(fork|treasure|trap|highstakes)/.test(kind) ? 74000 : null,
+                        || /^(fork|treasure|trap|highstakes|regroup)/.test(kind) ? 74000 : null,
                     players: [
                         { stationId: 'A1', name: 'Ann', photo: params.has('photo') || params.get('face') === 'drawn' ? 1 : 0, hero },
                         ...(party ? [{ stationId: 'A3', name: 'Cat', teamId: 'side1', photo: 0, hero: 'rogue' }] : []),
@@ -566,6 +584,8 @@ function fakeState(kind, startedAt, question) {
                         ...(kind.startsWith('hotpotato') ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
                         // The fork's party: Bob and Cat vote too.
                         ...(kind === 'fork-party' ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
+                        // The regroup's party: Bob and Cat with you.
+                        ...(kind.startsWith('regroup') ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
                         ...TEAM.map((hero, i) => ({
                             stationId: `A${i + 3}`, name: ['Cat', 'Dan', 'Eve'][i], teamId: 'side1', photo: 0, hero,
                             delve: { lastDealt: { number: teamHits }, lastTaken: null, downedUntilMs: kind === 'downed' && i === 1 ? Date.now() + 5000 : null },

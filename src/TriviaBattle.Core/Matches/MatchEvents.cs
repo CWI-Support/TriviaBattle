@@ -118,6 +118,14 @@ public sealed record MinigameOver(string OwnerId) : MatchEvent;
 /// <summary>Dungeon format: an adventurer picked a reward (or time ran out and one was picked for them).</summary>
 public sealed record RewardChosen(string OwnerId, RewardTaken Taken) : MatchEvent;
 
+/// <summary>
+/// Dungeon format: a party that waited for each other goes on together, on every screen in it at once (raised by Tick; see
+/// <see cref="Regroup"/>): after its floor rewards it arrives on the next floor (the arrival plays, then the questions),
+/// after a fork's room the boss makes its entrance (a <see cref="BossEntered"/> each), and after a mini game they're
+/// straight back to the next monster.
+/// </summary>
+public sealed record PartyArrived(string PartyId, int Floor, RegroupAfter After) : MatchEvent;
+
 /// <summary>Dungeon format: in the intro, a player said yes to a hero photo (when photos are asked for first).</summary>
 public sealed record PhotoAsked(string StationId) : MatchEvent;
 

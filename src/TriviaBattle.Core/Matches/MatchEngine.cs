@@ -286,6 +286,17 @@ public sealed class MatchEngine
                 events.Add(new BossEntered(bossNext.OwnerId)); // after a fork's room: the boss's entrance, then its question
             if (lost.Count > 0 || wonNow.Count > 0)
                 Version++;
+
+            // Parties that waited for each other (a floor's rewards, a mini game, a fork's room) go on together, every screen
+            // at once: on to the next floor, the boss's entrance, or the next monster; then they're all back in the fight.
+            // After the mini games above, so the last one ending sends them on in the same tick.
+            _dungeon.RegroupsDue(now, out var regrouped, out var back, out var regroupEntrances);
+            foreach (var regroup in regrouped)
+                events.Add(new PartyArrived(regroup.PartyId, regroup.Floor, regroup.After));
+            foreach (var bossNext in regroupEntrances)
+                events.Add(new BossEntered(bossNext.OwnerId)); // after a fork's room: the boss's entrance, then its question
+            if (regrouped.Count > 0 || back.Count > 0)
+                Version++;
         }
 
         // Hero photos: each second of the station's countdown, and the moment it's taken (0), where the camera is on.
@@ -342,6 +353,8 @@ public sealed class MatchEngine
             return VoteDoor(stream.OwnerId, press); // at a fork before a boss: the answer buttons vote for a door
         if (_dungeon?.FindAdventurer(stream.OwnerId) is { Minigame: not null })
             return PlayMinigame(stream.OwnerId, press); // between two rooms: the buttons play the mini game (the action button too)
+        if (_dungeon?.FindAdventurer(stream.OwnerId) is { IsWaitingForParty: true })
+            return NothingHappened; // waiting for teammates to finish (a mini game, a reward to pick): the party goes on together
         if (press.IsAction)
             return UsePowerUp(stream.OwnerId, now);
         if (_dungeon?.FindAdventurer(stream.OwnerId) is { IsChoosing: true })

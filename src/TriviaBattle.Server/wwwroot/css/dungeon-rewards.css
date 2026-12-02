@@ -100,6 +100,42 @@
 .dg-reward-got-detail { font-size: 4vmin; color: var(--text); animation: dg-reward-drop 400ms ease-out calc(var(--got) + 350ms) both; }
 .dg-reward-got-auto { font-size: 2.6vmin; color: var(--text-dim); animation: dg-reward-drop 400ms ease-out calc(var(--got) + 500ms) both; }
 
+/* ---------- In a party: waiting for the others to pick theirs (DungeonRewards.waiting) ---------- */
+
+.dg-station.is-regroup { position: relative; }
+.dg-regroup { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 3vh; padding: 0 3vw; }
+.dg-regroup .dg-reward-head { animation: none; } /* redrawn as each pick comes in: no drop each time */
+.dg-regroup-party { display: flex; flex-direction: column; gap: 1.6vh; }
+.dg-regroup-member {
+    display: grid;
+    grid-template-columns: 12vmin 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 3vmin;
+    row-gap: 0.6vh;
+    align-items: center;
+    padding: 1.4vh 3vmin;
+    background: rgba(0, 0, 0, 0.55);
+    border: 0.4vmin solid var(--dg-frame-edge);
+    box-shadow: 0 0.6vmin 0 #000;
+}
+.dg-regroup-member.is-choosing { border-color: var(--dg-reward); box-shadow: 0 0 3vmin rgba(255, 210, 63, 0.35), 0 0.6vmin 0 #000; }
+.dg-regroup-member.is-you .dg-regroup-name::after { content: ' \25C0'; color: var(--dg-reward); } /* the screen's own player: a marker */
+.dg-regroup-face { grid-row: 1 / 3; width: 12vmin; height: 12vmin; border: 0.4vmin solid #000; }
+.dg-regroup-name { font-family: var(--dg-font-pixel); font-size: 4.2vmin; color: var(--text); align-self: end; }
+.dg-regroup-status { display: flex; align-items: center; gap: 1.5vmin; font-size: 3.2vmin; color: var(--text-dim); align-self: start; }
+.dg-regroup-member.is-choosing .dg-regroup-status { color: var(--dg-reward); animation: dg-regroup-pulse 1.2s ease-in-out infinite; }
+.dg-regroup-member.is-ready .dg-regroup-status { color: var(--text); }
+.dg-regroup-icon { width: 5vmin; height: auto; flex: none; }
+.dg-regroup-seconds { font-family: var(--dg-font-pixel); color: var(--text); }
+/* Everyone has picked: the screen goes dark just as the party arrives on the next floor (--arrive), where the
+   arrival (the game's opening: css/dungeon-battle.css) comes up out of the dark. The top line and the plate stay lit,
+   as they do through the opening. */
+.dg-station.is-regroup::after { content: ''; position: absolute; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
+.dg-station.is-regroup.is-ready::after { animation: dg-regroup-dark 450ms ease-in calc(var(--arrive) - 450ms) forwards; }
+.dg-station.is-regroup > :is(.dg-top, .dg-plate) { position: relative; z-index: 6; }
+@keyframes dg-regroup-pulse { 50% { opacity: 0.55; } }
+@keyframes dg-regroup-dark { to { opacity: 1; } }
+
 /* ---------- The floor curtain's line, and the main screen's banner ---------- */
 
 .dg-curtain-reward { margin-top: 2vh; padding: 0 4vw; text-align: center; text-wrap: balance; line-height: 1.4; font-family: var(--dg-font-pixel); font-size: 3vmin; animation: dg-line-in 500ms ease-out calc(var(--t0) + 2150ms) both; }

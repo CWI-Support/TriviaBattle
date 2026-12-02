@@ -204,7 +204,12 @@ kind with `&affix=Speedy`.
 running out of time count against you; the station's top line shows a chest and your count so far) and, when
 the floor's boss dies, choose one of **three rewards** with the answer buttons (A, B, C). You have 12 seconds,
 then one is picked for you; the monster waits meanwhile, and the arcade clock stops until everyone has picked.
-Rewards last the rest of the game and stack. In a party, everyone who earned one picks their own.
+Rewards last the rest of the game and stack. In a party, everyone who earned one picks their own, and the party
+goes on together: everyone else gets a waiting screen (who's still choosing, with their seconds left, and what the
+others took), anyone who has picked waits there too, and once the last pick is in the whole party arrives on the next
+floor at the same moment: the game's opening plays again on every screen (they run in under FLOOR N), and everyone's
+question comes up as it ends. The arcade clock stays stopped until then. A party where nobody earned a reward goes
+straight on, as does a solo player after their pick.
 
 | Reward | What it does (each pick) |
 | --- | --- |
@@ -220,14 +225,18 @@ Set in `"Game:Dungeon:Rewards"` (`RewardSettings`): `Accuracy`, `Choices`, `Pick
 number. `DungeonPacingTests` checks an average player earns about one reward a session and a good one nearly
 every boss's, and that the deeper floors (Depth 2 hits two to three times as hard as Depth 1, and each loop back to
 the top adds 75% HP and 100% damage) stop even a good player who doesn't earn them. Dev tools: `POST /api/dev/reward/{stationId}/{Reward}` hands one over; `/dev/battle?kind=reward`
-and `?kind=rewarded` preview the screens.
+and `?kind=rewarded` preview the screens; `?kind=regroup` and `?kind=regroup-ready` the party's waiting screen (add
+`&after=Minigame` or `&after=ForkRoom` for the wait after a mini game or a fork's room).
 
 **Mini games** break up a floor. Every floor you reach has a chance (`MinigameChance` in `config/dungeon.json`, 40%) of
 one between two of its rooms, loops back to the top included (they repeat a floor's rooms, not its mini game): at most
 one a floor, never right before the boss, and each kind of mini game as likely as the others. Luck never runs dry for long: there's at least one every 3 floors (`MinigameEvery`). When the room before it is cleared, everyone in the party plays their own go on their own station:
 an intro (what it is, how to play, 3-2-1), then the game, then how it went. **The arcade clock stops** while anyone
 is in one (and while anyone is picking a reward): they're outside the paid time. In a race or a team battle each
-side has its own clock, so only that player's (or team's) clock stops. Winning earns a reward pick.
+side has its own clock, so only that player's (or team's) clock stops. Winning earns a reward pick. **A party faces
+the next monster together:** whoever's done first (their go over, any prize picked) gets the waiting screen, showing who's
+still playing or choosing, and once the last is done everyone's next question, and the next monster, comes up on every
+screen at the same moment.
 
 | Mini game | How it plays |
 | --- | --- |
@@ -261,8 +270,9 @@ empties the room before it plays as an ordinary kill (no WARNING!, no "next up")
 votes count after a second, with 8 seconds to choose. In a party everyone votes, each door shows the faces of who voted
 for it, and the most votes wins (a tie goes to the door voted for first; nobody voting, one is picked). The door taken
 swings open on its room, everyone who voted plays it (each their own go, like a mini game, with the arcade clock
-stopped), and then the boss makes its entrance (WARNING!, it slams down, its name card; a reward won in the room is
-picked once it has landed) and the fight starts. Behind the two doors are two different rooms, the same for every party in a
+stopped), and then the boss makes its entrance (WARNING!, it slams down, its name card) and the fight starts. Alone, a
+reward won in the room is picked once the boss has landed. In a party it's picked as the room ends, whoever's done waits
+for the rest, and the boss comes in on every screen at the same moment, then everyone's first question together. Behind the two doors are two different rooms, the same for every party in a
 match.
 
 | Room | How it plays |

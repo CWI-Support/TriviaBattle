@@ -384,7 +384,8 @@ public sealed class DungeonRun
     /// <summary>
     /// A party has just cleared a floor (its boss died): everyone in it who answered enough of that floor right
     /// (<see cref="RewardSettings.Accuracy"/>) is offered rewards. Their question waits, and the monster's hourglass
-    /// with it, until they pick. The cards come up when the boss's death beat ends. Returns who was offered some.
+    /// with it, until they pick. The cards come up when the boss's death beat ends. In a party the rest wait for them
+    /// meanwhile, and they all go on to the next floor together (<see cref="Regroup"/>). Returns who was offered some.
     /// </summary>
     public IReadOnlyList<Adventurer> OpenRewards(string partyId, DateTimeOffset now)
     {
@@ -400,8 +401,105 @@ public sealed class DungeonRun
             OfferRewardsTo(member, cleared, opensAt);
             offered.Add(member);
         }
+        if (offered.Count > 0)
+        {
+            // In a party the rest wait for them, and they go on to the next floor together.
+            var going = PartyOf(partyId).Where(a => offered.Contains(a) || (!a.IsAway && !a.IsOut)).ToList();
+            StartRegroup(partyId, going, RegroupAfter.FloorRewards, now);
+        }
         return offered;
     }
+
+    // ------------------------------------------------------------------
+    // Regrouping (see Regroup): when a party goes its own ways for a while (a floor's rewards, a mini game, the room behind
+    // a fork's door), whoever's done waits for the rest, then the whole party goes on together, every screen at once.
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// A party's <paramref name="members"/> are going their own ways for a while (<paramref name="after"/>): from now on
+    /// whoever's done waits for the rest (their question and hourglass wait), so they go on together. A party of one has
+    /// nobody to wait for, and doesn't regroup.
+    /// </summary>
+    private void StartRegroup(string partyId, IReadOnlyList<Adventurer> members, RegroupAfter after, DateTimeOffset now)
+    {
+        if (members.Count < 2)
+            return;
+
+        var regroup = new Regroup(partyId, _delves[partyId].Floor, after, members.Select(m => m.OwnerId).ToList(), now);
+        foreach (var member in members)
+        {
+            member.JoinRegroup(regroup);
+            member.StopHourglass();
+        }
+    }
+
+    /// <summary>
+    /// Someone in a regroup is done with their part (their mini game's over, or they've picked their reward): once everyone
+    /// in it is, the party goes on together, <paramref name="afterSeconds"/> from now (a pick's own moment plays first).
+    /// </summary>
+    private void DoneInRegroup(Regroup regroup, DateTimeOffset now, double afterSeconds = 0)
+    {
+        if (regroup.ArrivesAt != null || MembersOf(regroup).Any(a => !a.IsWaitingForParty))
+            return; // someone's still busy: this one waits with the others
+        regroup.Ready(now + TimeSpan.FromSeconds(afterSeconds));
+    }
+
+    /// <summary>
+    /// Regroups moving on, once everyone in them is done (<paramref name="arrived"/>), every screen in the party at the same
+    /// moment: after a floor's rewards they arrive on the next floor (the game's opening again; their questions wait for it
+    /// to end), after a fork's room the boss makes its entrance (<paramref name="bossEntrances"/>; its questions as that
+    /// ends), and after a mini game they're straight back to the next monster. Then everyone in them is back in the fight,
+    /// with a fresh hourglass (<paramref name="back"/>).
+    /// </summary>
+    public void RegroupsDue(DateTimeOffset now, out IReadOnlyList<Regroup> arrived, out IReadOnlyList<Adventurer> back,
+        out IReadOnlyList<Adventurer> bossEntrances)
+    {
+        var arrivedNow = new List<Regroup>();
+        var backNow = new List<Adventurer>();
+        var entrances = new List<Adventurer>();
+        foreach (var regroup in _adventurers.Values.Select(a => a.Regroup).OfType<Regroup>().Distinct().ToList())
+        {
+            if (!regroup.Arrived && regroup.ArrivesAt is { } arrivesAt && now >= arrivesAt)
+            {
+                regroup.Arrive(regroup.After == RegroupAfter.FloorRewards ? _settings.OpeningBeatSeconds : 0);
+                foreach (var member in MembersOf(regroup))
+                {
+                    var stream = _streams[member.OwnerId];
+                    switch (regroup.After)
+                    {
+                        case RegroupAfter.FloorRewards: // the game's opening again, on the next floor: the question as it ends
+                            member.Arrive(arrivesAt);
+                            stream.Start(regroup.EndsAt!.Value);
+                            break;
+                        case RegroupAfter.ForkRoom: // the boss's entrance (it hasn't been seen yet), then its question
+                            stream.Start(BossEnters(member, arrivesAt));
+                            entrances.Add(member);
+                            break;
+                        default: // straight back to the fight: the question they were on, fresh, with the next monster
+                            stream.Start(arrivesAt);
+                            break;
+                    }
+                }
+                arrivedNow.Add(regroup);
+            }
+            if (regroup.EndsAt is not { } endsAt || now < endsAt)
+                continue;
+
+            foreach (var member in MembersOf(regroup))
+            {
+                member.LeaveRegroup();
+                AfterTurn(_streams[member.OwnerId], now);
+                backNow.Add(member);
+            }
+        }
+        arrived = arrivedNow;
+        back = backNow;
+        bossEntrances = entrances;
+    }
+
+    /// <summary>Everyone still in a regroup (a member is only ever in their own party's).</summary>
+    private IEnumerable<Adventurer> MembersOf(Regroup regroup) =>
+        regroup.Members.Select(id => _adventurers[id]).Where(a => a.Regroup == regroup).ToList();
 
     /// <summary>Puts <see cref="RewardSettings.Choices"/> random rewards in front of an adventurer, the cards up from <paramref name="opensAt"/>.</summary>
     /// <param name="forMinigame">A mini game's prize (rather than the floor's, after its boss).</param>
@@ -433,6 +531,10 @@ public sealed class DungeonRun
 
         var stream = _streams[ownerId];
         stream.Start(now + TimeSpan.FromSeconds(Rewards.BeatSeconds)); // the question they were on comes back, fresh
+        // In a regrouping party it waits (they're still away) until everyone's done: the party goes on together, once this
+        // pick's own moment has played.
+        if (adventurer.Regroup is { } regroup)
+            DoneInRegroup(regroup, now, Rewards.BeatSeconds);
         AfterTurn(stream, now);
         return (taken, seconds);
     }
@@ -462,8 +564,9 @@ public sealed class DungeonRun
 
     // ------------------------------------------------------------------
     // Mini games: a floor may have one between two of its rooms (DealtHit.MinigameAhead). Everyone in the party plays
-    // their own go at it on their own station; each goes back to the fight when theirs is over (a win first earns a
-    // reward pick). The arcade clock stops meanwhile.
+    // their own go at it on their own station; a win first earns a reward pick. Alone, they go back to the fight when
+    // theirs is over; in a party, whoever's done waits for the rest and they face the next monster together (Regroup).
+    // The arcade clock stops meanwhile.
     // ------------------------------------------------------------------
 
     private MinigameSettings MinigameRules => _settings.Minigames;
@@ -510,7 +613,8 @@ public sealed class DungeonRun
     /// A party has cleared the room before the floor's mini game (<paramref name="kill"/>'s <c>MinigameAhead</c>): everyone in
     /// it not already away starts their go, its intro once the kill beat that emptied the room has played. Their
     /// question and hourglass wait. A group's game (the hot potato) they all play together, at one table; with fewer than
-    /// two to play it, they get the floor's stand-in instead (<see cref="DungeonMap.MinigameFor"/>). Returns who's playing.
+    /// two to play it, they get the floor's stand-in instead (<see cref="DungeonMap.MinigameFor"/>). In a party whoever's
+    /// done waits for the rest, and they all face the next monster together (<see cref="Regroup"/>). Returns who's playing.
     /// </summary>
     public IReadOnlyList<Adventurer> StartMinigames(string partyId, DealtHit kill, DateTimeOffset now)
     {
@@ -529,6 +633,7 @@ public sealed class DungeonRun
             player.StartMinigame(seats?[i] ?? MinigameCatalog.Create(kind, introAt, MinigameRules, _random, facts));
             player.StopHourglass();
         }
+        StartRegroup(partyId, players, RegroupAfter.Minigame, now);
         return players;
     }
 
@@ -643,10 +748,11 @@ public sealed class DungeonRun
     /// Mini games moving on: the ones won by how things stand (the tuner's bars all held in place: <paramref name="wonByPlay"/>),
     /// the ones whose time limit just ran out are lost (<paramref name="lost"/>), and the ones whose
     /// result has been shown are over (<paramref name="over"/>): a winner is offered rewards (when that's on), everyone
-    /// else gets their question back with a fresh hourglass.
+    /// else gets their question back with a fresh hourglass. In a party (a regroup) they wait for the rest instead, a
+    /// winner once they've picked, and go on together (<see cref="RegroupsDue"/>).
     /// </summary>
-    /// <param name="bossEntrances">Of those over, the ones whose game was the room behind a fork's door: the boss's entrance
-    /// plays now (<see cref="BossEnters"/>), then their question (or a winner's reward cards).</param>
+    /// <param name="bossEntrances">Of those over and alone, the ones whose game was the room behind a fork's door: the boss's
+    /// entrance plays now (<see cref="BossEnters"/>), then their question (or a winner's reward cards).</param>
     public void MinigamesDue(DateTimeOffset now, out IReadOnlyList<Adventurer> wonByPlay, out IReadOnlyList<Adventurer> lost, out IReadOnlyList<Adventurer> over,
         out IReadOnlyList<Adventurer> bossEntrances)
     {
@@ -670,9 +776,20 @@ public sealed class DungeonRun
                 continue;
 
             var won = game.Won;
+            var earnsReward = won && game.WinEarnsReward && MinigameRules.WinEarnsReward && Rewards.Enabled;
             adventurer.EndMinigame();
             finished.Add(adventurer);
             var stream = _streams[adventurer.OwnerId];
+            // In a party: any reward won is picked now, then they wait for the rest (DungeonRun.RegroupsDue sends them all
+            // on together: the boss's entrance after a fork's room, or the next monster).
+            if (adventurer.Regroup is { } regroup)
+            {
+                if (earnsReward)
+                    OfferRewardsTo(adventurer, DelveOf(adventurer).Floor, now, forMinigame: true);
+                else
+                    DoneInRegroup(regroup, now);
+                continue;
+            }
             // The room behind a fork's door: the boss is next, and it hasn't been seen yet. Its entrance plays first.
             var backAt = now;
             if (adventurer.BossAfterRoom)
@@ -680,7 +797,7 @@ public sealed class DungeonRun
                 backAt = BossEnters(adventurer, now);
                 entrances.Add(adventurer);
             }
-            if (won && game.WinEarnsReward && MinigameRules.WinEarnsReward && Rewards.Enabled)
+            if (earnsReward)
             {
                 OfferRewardsTo(adventurer, DelveOf(adventurer).Floor, backAt, forMinigame: true); // the cards come up after any entrance
                 if (backAt > now)
@@ -780,12 +897,15 @@ public sealed class DungeonRun
             if (fork.RoomFrom is not { } roomFrom || now < roomFrom)
                 continue;
 
-            foreach (var adventurer in PartyOf(fork.PartyId).Where(a => a.Fork == fork))
+            var going = PartyOf(fork.PartyId).Where(a => a.Fork == fork).ToList();
+            foreach (var adventurer in going)
             {
                 adventurer.LeaveFork();
                 StartRoom(adventurer, fork.Room!.Value, now);
                 enteredNow.Add(adventurer);
             }
+            // Whoever's done with the room waits for the rest, then they all watch the boss come in together.
+            StartRegroup(fork.PartyId, going, RegroupAfter.ForkRoom, now);
         }
         decided = decidedNow;
         entered = enteredNow;

@@ -156,6 +156,8 @@ public sealed record YourAnswerView(
 /// <paramref name="Question"/> is null meanwhile), from its intro until the moment after it ends. A special room behind a fork's door is one.</param>
 /// <param name="Fork">Dungeon format, before a boss: the fork they're at, voting for a door with their answer buttons (their question
 /// waits), from the boss's entrance until the room behind the door taken starts.</param>
+/// <param name="Regroup">Dungeon format, in a party that went its own ways for a while (a floor's rewards, a mini game, a fork's
+/// room): the party getting back together (doing their part, or waiting for the ones who still are), until it goes on together.</param>
 public sealed record YouView(
     string StationId,
     string Name,
@@ -175,7 +177,25 @@ public sealed record YouView(
     MinigameView? Minigame = null,
     string? CallingName = null,
     QuipView? Quip = null,
-    ForkView? Fork = null);
+    ForkView? Fork = null,
+    RegroupView? Regroup = null);
+
+/// <summary>
+/// A party getting back together (Core/Dungeon/Regroup.cs) after <see cref="After"/> ("FloorRewards", "Minigame" or
+/// "ForkRoom"): each does their part (plays their go, picks a reward) while the ones done wait (their question waits too),
+/// then the whole party goes on together at <see cref="ArrivesAtMs"/> (null while anyone's still busy): after a floor's
+/// rewards they arrive on <see cref="Floor"/> (beat "enter", the game's opening again, until their questions come up), after a
+/// fork's room the boss makes its entrance, after a mini game the next monster's up. <see cref="Arrived"/> once they've gone on.
+/// </summary>
+/// <param name="Party">Everyone in it, in roster order.</param>
+public sealed record RegroupView(int Floor, string After, IReadOnlyList<RegroupMemberView> Party, long? ArrivesAtMs, bool Arrived);
+
+/// <summary>
+/// Someone in a regroup: their answer owner id, name, station (for their face: HeroPhoto), the mini game they're still
+/// playing (its kind, or null), whether they're picking a reward now (and until when: one's picked for them then), and the
+/// reward they picked in it, if they have.
+/// </summary>
+public sealed record RegroupMemberView(string OwnerId, string Name, string StationId, string? Playing, bool Choosing, long? PickEndsAtMs, Reward? Picked);
 
 /// <summary>
 /// A fork before a boss (Core/Dungeon/Fork.cs): <see cref="Doors"/> doors that look the same, up from <see cref="OpensAtMs"/>,
