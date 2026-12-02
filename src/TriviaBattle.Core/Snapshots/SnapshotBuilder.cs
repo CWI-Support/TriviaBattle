@@ -125,12 +125,20 @@ public static class SnapshotBuilder
             ToRewardOffer(match, adventurer),
             match.Phase == MatchPhase.Playing ? ToMinigame(match, adventurer?.Minigame, adventurer) : null,
             adventurer?.CalledFriend is { } friend ? NameOf(match, friend) : null,
-            adventurer?.LastQuip is { } quip
+            adventurer?.LastQuip is { } quip && !IsStaleWaitRemark(quip, adventurer)
                 ? new QuipView(quip.Number, quip.Moment.ToString(), quip.Text, quip.At.ToUnixTimeMilliseconds(), quip.AboutOwnerId == stream.OwnerId)
                 : null,
             match.Phase == MatchPhase.Playing && adventurer?.Fork is { } fork ? ToFork(match, fork, stream.OwnerId) : null,
             match.Phase == MatchPhase.Playing && adventurer?.Regroup is { } regroup ? ToRegroup(match, regroup) : null);
     }
+
+    /// <summary>
+    /// Q.U.E.R.I.E.'s remark about who they're waiting for belongs on the waiting screen: once they've stopped waiting (the
+    /// party's gone on, or is arriving), it isn't sent, so it never shows up over their next question.
+    /// </summary>
+    private static bool IsStaleWaitRemark(Dungeon.Quip quip, Dungeon.Adventurer adventurer) =>
+        quip.Moment is Dungeon.QuerieMoment.WaitingOnPick or Dungeon.QuerieMoment.WaitingOnPlay
+        && adventurer is not { IsWaitingForParty: true, Regroup.Arrived: false };
 
     /// <summary>
     /// Dungeon format: their party getting back together, as the station's waiting screen draws it: who's still playing their

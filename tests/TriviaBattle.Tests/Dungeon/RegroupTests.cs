@@ -217,12 +217,7 @@ public class RegroupTests
     private static void OpensTheLock(TestMatch match, string stationId = "A1")
     {
         for (var hit = 0; hit < 6; hit++)
-        {
-            var game = (RuneLock)match.AdventurerOf(stationId).Minigame!;
-            var needle = game.NeedleAt(match.Now);
-            var ahead = game.DegreesPerSecond > 0 ? game.MarkAngle - needle : needle - game.MarkAngle;
-            match.Press(stationId, 0, afterSeconds: (((ahead % 360) + 360) % 360) / Math.Abs(game.DegreesPerSecond));
-        }
+            DungeonMinigameTests.PressOnTheMark(match, stationId);
         Assert.True(match.AdventurerOf(stationId).Minigame!.Won);
     }
 
@@ -349,8 +344,7 @@ public class RegroupTests
     // ---------------------------------------------------------------- Q.U.E.R.I.E. on the waiting screen
 
     /// <summary>One line per moment, "Moment: {name}", so a test can tell which he picked and who it names.</summary>
-    private static readonly QuerieLines Lines = new(Enum.GetValues<QuerieMoment>()
-        .ToDictionary(m => m, m => (IReadOnlyList<QuerieLine>)[new QuerieLine($"{m}: {{name}}")]));
+    private static readonly QuerieLines Lines = QuerieTests.Lines;
 
     /// <summary>His remarks to <paramref name="ownerId"/> about who they're waiting for, among <paramref name="events"/>.</summary>
     private static List<string> WaitRemarksTo(IEnumerable<MatchEvent> events, string ownerId) =>

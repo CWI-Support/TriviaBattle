@@ -411,14 +411,23 @@ const DungeonView = {
         if (!quip || (!ahead && serverNow < quip.atMs) || serverNow - quip.atMs >= DungeonView.QUIP_MS) return null;
         // Something newer of theirs has happened since (their next answer's fight): that's the line now, not this remark.
         if (you.beat && you.beat.startedAtMs > quip.atMs) return null;
-        // A remark about who they're waiting for belongs on the waiting screen: once the party has gone on, it's stale.
-        if (quip.moment?.startsWith('Waiting') && !(you.regroup && !you.regroup.arrived)) return null;
         return {
             html: `<span class="dg-querie ${quip.aboutYou ? 'is-big' : 'is-aside'}" style="--said0: ${Math.round(quip.atMs - serverNow)}ms">`
                 + PixelSprites.html('host-querie', 'dg-querie-face')
                 + `<span class="dg-querie-line">${UI.escape(quip.text)}</span></span>${detail}`,
             tone: 'is-querie',
         };
+    },
+
+    /**
+     * Q.U.E.R.I.E.'s remark in a slot of its own, on the screens that aren't the fight (a mini game, the fork, the waiting
+     * screen): always there, so nothing moves when he speaks, and in and out by itself (--said0, css/dungeon-minigames.css).
+     * ahead: one due shortly is drawn now and shows itself then (a mini game's opening remark, said as its intro starts).
+     */
+    querieSlot(you, serverNow, ahead = false) {
+        const querie = DungeonView.querie(you, serverNow, '', ahead);
+        const said0 = querie ? Math.round(you.quip.atMs - serverNow) : 0;
+        return `<div class="dg-mg-querie">${querie ? `<div class="dg-feedback is-querie" style="--said0: ${said0}ms">${querie.html}</div>` : ''}</div>`;
     },
 
     /**

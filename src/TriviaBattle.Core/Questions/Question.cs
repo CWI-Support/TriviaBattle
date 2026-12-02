@@ -23,10 +23,13 @@ public sealed record Question(
     public const int AnswerCount = 4;
 
     /// <summary>Returns a copy with the answers in a random order (and CorrectIndex updated to match).</summary>
-    public Question WithShuffledAnswers(Random random)
-    {
-        var order = Enumerable.Range(0, AnswerCount).OrderBy(_ => random.Next()).ToArray();
-        var shuffled = order.Select(i => Answers[i]).ToList();
-        return this with { Answers = shuffled, CorrectIndex = Array.IndexOf(order, CorrectIndex) };
-    }
+    public Question WithShuffledAnswers(Random random) =>
+        WithAnswersInOrder(Enumerable.Range(0, Answers.Count).OrderBy(_ => random.Next()).ToArray());
+
+    /// <summary>
+    /// Returns a copy with the answers in this order: <c>order[new] = old</c>, the answer at each new place. CorrectIndex
+    /// follows the right answer to its new place.
+    /// </summary>
+    public Question WithAnswersInOrder(IReadOnlyList<int> order) =>
+        this with { Answers = order.Select(old => Answers[old]).ToList(), CorrectIndex = order.ToList().IndexOf(CorrectIndex) };
 }

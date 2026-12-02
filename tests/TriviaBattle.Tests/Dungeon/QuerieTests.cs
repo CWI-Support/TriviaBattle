@@ -13,7 +13,7 @@ namespace TriviaBattle.Tests.Dungeon;
 public class QuerieTests
 {
     /// <summary>One line per moment, "Moment: {name}", so a test can tell which one he picked.</summary>
-    private static readonly QuerieLines Lines = new(Enum.GetValues<QuerieMoment>()
+    internal static readonly QuerieLines Lines = new(Enum.GetValues<QuerieMoment>()
         .ToDictionary(m => m, m => (IReadOnlyList<QuerieLine>)[new QuerieLine($"{m}: {{name}}")]));
 
     /// <summary>One room: a troll with HP to last all test, hitting for <paramref name="damage"/>.</summary>

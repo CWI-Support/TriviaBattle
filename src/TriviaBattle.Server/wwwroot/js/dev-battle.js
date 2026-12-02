@@ -583,12 +583,9 @@ function fakeState(kind, startedAt, question) {
                         { stationId: 'A1', name: 'Ann', photo: params.has('photo') || params.get('face') === 'drawn' ? 1 : 0, hero },
                         ...(party ? [{ stationId: 'A3', name: 'Cat', teamId: 'side1', photo: 0, hero: 'rogue' }] : []),
                         ...(params.has('rival') || params.has('cameo') ? [{ stationId: 'A2', name: 'Bob', photo: params.has('rival') ? 1 : 0, hero: 'rogue' }] : []),
-                        // The hot potato's table: Bob and Cat round it with you.
-                        ...(kind.startsWith('hotpotato') ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
-                        // The fork's party: Bob and Cat vote too.
-                        ...(kind === 'fork-party' ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
-                        // The regroup's party: Bob and Cat with you.
-                        ...(kind.startsWith('regroup') ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
+                        // Bob and Cat with you: round the hot potato's table, voting at the fork, in the regroup.
+                        ...(kind.startsWith('hotpotato') || kind === 'fork-party' || kind.startsWith('regroup')
+                            ? [{ stationId: 'A2', name: 'Bob', photo: 0, hero: 'pugilist' }, { stationId: 'A3', name: 'Cat', photo: 0, hero: 'wizard' }] : []),
                         ...TEAM.map((hero, i) => ({
                             stationId: `A${i + 3}`, name: ['Cat', 'Dan', 'Eve'][i], teamId: 'side1', photo: 0, hero,
                             delve: { lastDealt: { number: teamHits }, lastTaken: null, downedUntilMs: kind === 'downed' && i === 1 ? Date.now() + 5000 : null },

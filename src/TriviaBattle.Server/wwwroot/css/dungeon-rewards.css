@@ -103,7 +103,7 @@
 /* ---------- In a party: waiting for the others to pick theirs (DungeonRewards.waiting) ---------- */
 
 .dg-station.is-regroup { position: relative; }
-.dg-regroup { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 3vh; padding: 0 3vw; }
+.dg-regroup { gap: 3vh; } /* the reward screen's layout (.dg-reward), a little roomier */
 .dg-regroup .dg-reward-head { animation: none; } /* redrawn as each pick comes in: no drop each time */
 .dg-regroup-party { display: flex; flex-direction: column; gap: 1.6vh; }
 .dg-regroup-member {

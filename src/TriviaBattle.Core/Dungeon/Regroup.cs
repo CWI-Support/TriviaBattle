@@ -58,19 +58,15 @@ public sealed class Regroup
     /// </summary>
     public DateTimeOffset? ArrivesAt { get; private set; }
 
-    /// <summary>They've gone on (<see cref="ArrivesAt"/> passed): after a floor's rewards the arrival is playing until <see cref="EndsAt"/>.</summary>
-    public bool Arrived { get; private set; }
-
     /// <summary>When everyone's back in the fight (null until they've gone on): the arrival's end, or at once.</summary>
     public DateTimeOffset? EndsAt { get; private set; }
+
+    /// <summary>They've gone on (<see cref="ArrivesAt"/> passed): after a floor's rewards the arrival is playing until <see cref="EndsAt"/>.</summary>
+    public bool Arrived => EndsAt != null;
 
     /// <summary>Everyone's done: the party goes on at <paramref name="arrivesAt"/>.</summary>
     public void Ready(DateTimeOffset arrivesAt) => ArrivesAt = arrivesAt;
 
     /// <summary>They go on: anything played first lasts <paramref name="seconds"/> (the opening's length after a floor's rewards, else none).</summary>
-    public void Arrive(double seconds)
-    {
-        Arrived = true;
-        EndsAt = ArrivesAt!.Value + TimeSpan.FromSeconds(Math.Max(0, seconds));
-    }
+    public void Arrive(double seconds) => EndsAt = ArrivesAt!.Value + TimeSpan.FromSeconds(Math.Max(0, seconds));
 }

@@ -297,13 +297,12 @@ public sealed class MatchEngine
             // Parties that waited for each other (a floor's rewards, a mini game, a fork's room) go on together, every screen
             // at once: on to the next floor, the boss's entrance, or the next monster; then they're all back in the fight.
             // After the mini games above, so the last one ending sends them on in the same tick.
-            _dungeon.RegroupsDue(now, out var regrouped, out var back, out var regroupEntrances);
+            if (_dungeon.RegroupsDue(now, out var regrouped, out var regroupEntrances))
+                Version++;
             foreach (var regroup in regrouped)
                 events.Add(new PartyArrived(regroup.PartyId, regroup.Floor, regroup.After));
             foreach (var bossNext in regroupEntrances)
                 events.Add(new BossEntered(bossNext.OwnerId)); // after a fork's room: the boss's entrance, then its question
-            if (regrouped.Count > 0 || back.Count > 0)
-                Version++;
 
             // Q.U.E.R.I.E. to whoever's still waiting for their party, about who they're waiting for.
             var waitRemarks = _dungeon.CommentateWaits(now);
@@ -363,15 +362,17 @@ public sealed class MatchEngine
         // though the tick that finishes the side hasn't come yet.
         if (ClockOf(stream.OwnerId) is { } side && (side.IsDone || press.PressedAt > side.EndsAt))
             return NothingHappened;
-        if (_dungeon?.FindAdventurer(stream.OwnerId) is { Fork: not null })
+        // Dungeon format: what the buttons do depends on where they are (null in Classic).
+        var adventurer = _dungeon?.FindAdventurer(stream.OwnerId);
+        if (adventurer is { Fork: not null })
             return VoteDoor(stream.OwnerId, press); // at a fork before a boss: the answer buttons vote for a door
-        if (_dungeon?.FindAdventurer(stream.OwnerId) is { Minigame: not null })
+        if (adventurer is { Minigame: not null })
             return PlayMinigame(stream.OwnerId, press); // between two rooms: the buttons play the mini game (the action button too)
-        if (_dungeon?.FindAdventurer(stream.OwnerId) is { IsWaitingForParty: true })
+        if (adventurer is { IsWaitingForParty: true })
             return NothingHappened; // waiting for teammates to finish (a mini game, a reward to pick): the party goes on together
         if (press.IsAction)
             return UsePowerUp(stream.OwnerId, now);
-        if (_dungeon?.FindAdventurer(stream.OwnerId) is { IsChoosing: true })
+        if (adventurer is { IsChoosing: true })
             return ChooseReward(stream.OwnerId, press.AnswerIndex, now); // after a boss: the answer buttons pick a reward
 
         // Phone a Friend: a teammate's question is up on their screen (theirs waits), and their answer buttons answer

@@ -31,8 +31,7 @@ public sealed class Querie(QuerieLines lines, QuerieSettings settings, Random ra
             return null;
 
         // A gap since his last remark to them (a short one for a big moment), and an ordinary moment only some of the time.
-        var sinceLast = now - _lastQuipAt.GetValueOrDefault(scene.OwnerId, DateTimeOffset.MinValue);
-        if (sinceLast < TimeSpan.FromSeconds(big ? settings.BigGapSeconds : settings.QuipEverySeconds))
+        if (SpokeWithin(scene.OwnerId, big ? settings.BigGapSeconds : settings.QuipEverySeconds, now))
             return null;
         if (!big && random.NextDouble() >= (said == QuerieMoment.RightSafe ? settings.SafeChance : settings.Chance))
             return null;
@@ -77,7 +76,7 @@ public sealed class Querie(QuerieLines lines, QuerieSettings settings, Random ra
         if (what is not { } said)
             return null;
         var (moment, chance, gap) = said;
-        if (scene.At - _lastQuipAt.GetValueOrDefault(scene.OwnerId, DateTimeOffset.MinValue) < TimeSpan.FromSeconds(gap))
+        if (SpokeWithin(scene.OwnerId, gap, scene.At))
             return null;
         if (chance < 1 && random.NextDouble() >= chance)
             return null;
@@ -97,18 +96,24 @@ public sealed class Querie(QuerieLines lines, QuerieSettings settings, Random ra
     };
 
     /// <summary>
-    /// His remark to someone waiting for their party (a regroup), about whoever they're waiting for (<paramref name="busy"/>:
-    /// their names), still picking a reward or still playing (<paramref name="playing"/>). Just for them. Null when it's too
-    /// soon after his last remark to them: <see cref="QuerieSettings.BigGapSeconds"/> for the wait's first, then
-    /// <see cref="QuerieSettings.WaitQuipEverySeconds"/>.
+    /// Whether he'd say something to someone waiting for their party (a regroup) now: not too soon after his last remark to
+    /// them, <see cref="QuerieSettings.BigGapSeconds"/> for the wait's <paramref name="first"/>, then <see cref="QuerieSettings.WaitQuipEverySeconds"/>.
+    /// Asked before working out who they're waiting for (<see cref="ReactToWait"/>), as that's most ticks' answer.
     /// </summary>
-    public Quip? ReactToWait(string ownerId, IReadOnlyList<string> busy, bool playing, bool first, DateTimeOffset at)
-    {
-        var gap = first ? settings.BigGapSeconds : settings.WaitQuipEverySeconds;
-        if (!settings.Enabled || busy.Count == 0 || at - _lastQuipAt.GetValueOrDefault(ownerId, DateTimeOffset.MinValue) < TimeSpan.FromSeconds(gap))
-            return null;
-        return Say(playing ? QuerieMoment.WaitingOnPlay : QuerieMoment.WaitingOnPick, ownerId, partyWide: false, at, NamesOf(busy));
-    }
+    public bool WaitRemarkDue(string ownerId, bool first, DateTimeOffset at) =>
+        settings.Enabled && !SpokeWithin(ownerId, first ? settings.BigGapSeconds : settings.WaitQuipEverySeconds, at);
+
+    /// <summary>
+    /// His remark to someone waiting for their party, once it's due (<see cref="WaitRemarkDue"/>), about whoever they're
+    /// waiting for (<paramref name="busy"/>: their names), still picking a reward or still playing (<paramref name="playing"/>).
+    /// Just for them. Null with nobody to name, or no lines for it.
+    /// </summary>
+    public Quip? ReactToWait(string ownerId, IReadOnlyList<string> busy, bool playing, DateTimeOffset at) =>
+        busy.Count == 0 ? null : Say(playing ? QuerieMoment.WaitingOnPlay : QuerieMoment.WaitingOnPick, ownerId, partyWide: false, at, NamesOf(busy));
+
+    /// <summary>He's said something to them within the last <paramref name="seconds"/> (before <paramref name="at"/>).</summary>
+    private bool SpokeWithin(string ownerId, double seconds, DateTimeOffset at) =>
+        at - _lastQuipAt.GetValueOrDefault(ownerId, DateTimeOffset.MinValue) < TimeSpan.FromSeconds(seconds);
 
     /// <summary>"Bob", "Bob and Cat", "Bob, Cat and Dan": for a line about one teammate or several.</summary>
     private static string NamesOf(IReadOnlyList<string> names) =>

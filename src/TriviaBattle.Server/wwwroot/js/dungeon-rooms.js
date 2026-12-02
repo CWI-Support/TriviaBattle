@@ -126,8 +126,6 @@ const DungeonRooms = {
                    <span>${Theme.text('dungeon.forkTimeLeft')} <b data-ends-at="${fork.endsAtMs}" data-hurry-at="3"></b></span>
                    <div class="timer-bar" data-starts-at="${fork.votesFromMs}" data-ends-at="${fork.endsAtMs}"><div class="timer-bar-fill"></div></div>
                </div>`;
-        const querie = DungeonView.querie(you, serverNow, '', true);
-        const said0 = querie ? Math.round(you.quip.atMs - serverNow) : 0;
         return `
             <div class="dg-station is-minigame is-fork">
                 <div class="dg-world">
@@ -141,7 +139,7 @@ const DungeonRooms = {
                         <div class="dg-fork-sub">${party ? Theme.text('dungeon.forkSubParty') : Theme.text('dungeon.forkSub')}</div>
                         <div class="dg-fork-doors">${doors}</div>
                         ${status}
-                        <div class="dg-mg-querie">${querie ? `<div class="dg-feedback is-querie" style="--said0: ${said0}ms">${querie.html}</div>` : ''}</div>
+                        ${DungeonView.querieSlot(you, serverNow, true)}
                     </div>
                 </div>
                 ${plate}

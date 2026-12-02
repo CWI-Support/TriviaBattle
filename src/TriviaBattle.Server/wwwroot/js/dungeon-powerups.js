@@ -113,7 +113,9 @@ const DungeonPowerUps = {
     pop(use, nameOf) {
         const values = { name: nameOf(use.targetOwnerId), amount: use.amount };
         let detail;
-        switch (use.powerUp) {
+        if (use.reflected) detail = Theme.text('dungeon.usedReflected', values);
+        else if (use.blocked) detail = Theme.text('dungeon.usedBlocked', values);
+        else switch (use.powerUp) {
             case 'Potion': detail = use.revived ? Theme.text('dungeon.usedRevive', values) : Theme.text('dungeon.usedPotion', values); break;
             case 'Fireball': detail = Theme.text('dungeon.usedFireball', values); break;
             case 'Freeze': detail = Theme.text('dungeon.usedFreeze', values); break;
@@ -121,17 +123,10 @@ const DungeonPowerUps = {
             case 'Shield': detail = Theme.text('dungeon.usedShield', values); break;
             case 'TimeCrystal': detail = Theme.text('dungeon.usedTimeCrystal', values); break;
             case 'PhoneAFriend': detail = Theme.text('dungeon.usedPhoneAFriend', values); break;
-            case 'FogBomb':
-            case 'TinyHourglass':
-            case 'ShuffleHex':
-            case 'CursedQuestion':
-                detail = use.reflected ? Theme.text('dungeon.usedReflected', values)
-                    : use.blocked ? Theme.text('dungeon.usedBlocked', values)
-                    : use.powerUp === 'FogBomb' ? Theme.text('dungeon.usedFogBomb', values)
-                    : use.powerUp === 'ShuffleHex' ? Theme.text('dungeon.usedShuffleHex', values)
-                    : use.powerUp === 'CursedQuestion' ? Theme.text('dungeon.usedCursedQuestion', values)
-                    : Theme.text('dungeon.usedTinyHourglass', values);
-                break;
+            case 'FogBomb': detail = Theme.text('dungeon.usedFogBomb', values); break;
+            case 'TinyHourglass': detail = Theme.text('dungeon.usedTinyHourglass', values); break;
+            case 'ShuffleHex': detail = Theme.text('dungeon.usedShuffleHex', values); break;
+            case 'CursedQuestion': detail = Theme.text('dungeon.usedCursedQuestion', values); break;
             case 'MirrorShield': detail = Theme.text('dungeon.usedMirrorShield', values); break;
             case 'LuckyDice': detail = Theme.text('dungeon.usedLuckyDice', values); break;
             default: detail = '';

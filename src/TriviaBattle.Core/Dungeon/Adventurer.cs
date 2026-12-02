@@ -144,24 +144,26 @@ public sealed class Adventurer
     /// <summary>When they last arrived on a floor with their party (a regroup's arrival began), or null: the screens play it then.</summary>
     public DateTimeOffset? ArrivedAt { get; private set; }
 
+    /// <summary>Busy with something of their own away from the fight: choosing a reward, at a fork, or playing a mini game (a special room is one).</summary>
+    public bool IsBusy => IsChoosing || Minigame != null || Fork != null;
+
     /// <summary>
-    /// Away from the fight: choosing a reward, at a fork, playing a mini game (a special room is one), or waiting for their
-    /// party to finish theirs (a regroup). Their question waits, the monster's hourglass stops, and the arcade clock stops
-    /// for everyone (DungeonRun.ClockStopped).
+    /// Away from the fight: busy with something of their own (<see cref="IsBusy"/>), or waiting for their party to finish
+    /// theirs (a regroup). Their question waits, the monster's hourglass stops, and the arcade clock stops for everyone
+    /// (DungeonRun.ClockStopped).
     /// </summary>
-    public bool IsAway => IsChoosing || Regroup != null || Minigame != null || Fork != null;
+    public bool IsAway => IsBusy || Regroup != null;
 
     /// <summary>In a regroup and done with their part (no mini game left to play, no reward to pick): waiting for the rest.</summary>
-    public bool IsWaitingForParty => Regroup != null && !IsChoosing && Minigame == null && Fork == null;
+    public bool IsWaitingForParty => Regroup != null && !IsBusy;
 
     /// <summary>In a regroup, when their wait for the rest began (their waiting screen came up); null while they're still busy.</summary>
     public DateTimeOffset? WaitingSince { get; private set; }
 
-    /// <summary>Into their party's regroup; already done with their part, they wait from <paramref name="waitingFrom"/>.</summary>
-    public void JoinRegroup(Regroup regroup, DateTimeOffset? waitingFrom = null)
+    public void JoinRegroup(Regroup regroup)
     {
         Regroup = regroup;
-        WaitingSince = waitingFrom;
+        WaitingSince = null;
     }
 
     /// <summary>Done with their part of a regroup: they wait for the rest from <paramref name="at"/> (after a pick, once its moment has played).</summary>
@@ -501,10 +503,10 @@ public sealed class Adventurer
     public int HexedQuestion { get; private set; }
     public DateTimeOffset? HexedAt { get; private set; }
 
-    /// <summary>A rival's Cursed Question is waiting for their next question: it'll be a hard one (DungeonRun.DifficultyAfterAnswer).</summary>
-    public bool CursePending { get; private set; }
-
-    /// <summary>The question number a rival's Cursed Question made a hard one (0 = none): the screen marks it as cursed.</summary>
+    /// <summary>
+    /// The question number a rival's Cursed Question makes a hard one (0 = none): the one about to come up, or their next
+    /// (DungeonRun.DifficultyAfterAnswer picks a hard one for it). The screen marks it as cursed.
+    /// </summary>
     public int CursedQuestion { get; private set; }
 
     /// <summary>The last rival's sabotage that came at them (null before the first).</summary>
@@ -561,15 +563,8 @@ public sealed class Adventurer
             HiddenAnswers = HiddenAnswers.Select(old => moved[old]).ToList();
     }
 
-    /// <summary>A rival's Cursed Question landed while their question was up: their next one is the cursed one.</summary>
-    public void CurseNext() => CursePending = true;
-
     /// <summary>Their question <paramref name="questionNumber"/> is the cursed one (a hard one).</summary>
-    public void Cursed(int questionNumber)
-    {
-        CursePending = false;
-        CursedQuestion = questionNumber;
-    }
+    public void Cursed(int questionNumber) => CursedQuestion = questionNumber;
 
     /// <summary>
     /// A Tiny Hourglass: the hourglass they're on (or the one waiting for their next question, after a battle beat)

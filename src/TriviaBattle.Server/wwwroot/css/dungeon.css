@@ -702,7 +702,9 @@
 
 /* Phone a Friend: the call on both screens. The one answering for a teammate sees their question in the call's
    colour (solid: their buttons do answer it, unlike a downed player's shout-it-out help, dashed red). */
-.dg-scroll-tag.is-call { opacity: 1; display: inline-block; padding: 0.3vh 1.6vmin; font-size: 0.68em; color: #fff; background: #0d6f8a; border-radius: 0.6vmin; }
+/* A pill on the question's scroll: a phone call, or a rival's Shuffle Hex or Cursed Question (css/dungeon-encounter.css). */
+.dg-scroll-tag:is(.is-call, .is-hexed, .is-cursed) { opacity: 1; display: inline-block; padding: 0.3vh 1.6vmin; font-size: 0.68em; color: #fff; border-radius: 0.6vmin; }
+.dg-scroll-tag.is-call { background: #0d6f8a; }
 .dg-scroll.is-call { outline: 0.6vmin solid #2bb6dc; outline-offset: -1.2vmin; box-shadow: 0 0 4vmin rgba(111, 227, 255, 0.35); }
 
 /* A race or a team battle (a clock per side): each lane's own time on the main screen, or TIME'S UP once that side's done. */

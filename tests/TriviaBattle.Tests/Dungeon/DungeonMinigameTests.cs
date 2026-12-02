@@ -41,7 +41,7 @@ public class DungeonMinigameTests
     }
 
     /// <summary>Waits until the needle is on the middle of the mark, then presses.</summary>
-    private static IReadOnlyList<MatchEvent> PressOnTheMark(TestMatch match, string stationId = "A1")
+    internal static IReadOnlyList<MatchEvent> PressOnTheMark(TestMatch match, string stationId = "A1")
     {
         var game = LockOf(match, stationId);
         var needle = game.NeedleAt(match.Now);

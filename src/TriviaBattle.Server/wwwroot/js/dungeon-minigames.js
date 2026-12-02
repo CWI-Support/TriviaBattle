@@ -100,10 +100,6 @@ const DungeonMinigames = {
         // The hot potato's blast plays over the table first (BOOM_MS), then its result.
         const resultAt = (game.resultFromMs ?? game.finishedAtMs) + (game.kind === 'HotPotato' ? DungeonMinigames.BOOM_MS : 0);
         const result = game.finishedAtMs ? DungeonMinigames.result(game, seed, Math.round(resultAt - serverNow)) : '';
-        // Q.U.E.R.I.E.'s remark, in its own slot (always there, so the game doesn't move when he speaks), over the intro and
-        // result too. One due shortly (the opening's, said as the intro starts) is drawn now and shows itself then (--said0).
-        const querie = DungeonView.querie(you, serverNow, '', true);
-        const said0 = querie ? Math.round(you.quip.atMs - serverNow) : 0;
         return `
             <div class="dg-station is-minigame">
                 <div class="dg-world">
@@ -116,7 +112,7 @@ const DungeonMinigames = {
                                 <b>${Theme.text('dungeon.time')} <span ${UI.matchClock(match)}></span></b></span>
                         </div>
                         ${body}
-                        <div class="dg-mg-querie">${querie ? `<div class="dg-feedback is-querie" style="--said0: ${said0}ms">${querie.html}</div>` : ''}</div>
+                        ${DungeonView.querieSlot(you, serverNow, true)}
                         <div class="dg-minigame-limit">
                             <span>${Theme.text('dungeon.minigameTimeLeft')} <b data-ends-at="${game.endsAtMs}" data-hurry-at="5"></b></span>
                             <div class="timer-bar" data-starts-at="${game.playsFromMs}" data-ends-at="${game.endsAtMs}"><div class="timer-bar-fill"></div></div>

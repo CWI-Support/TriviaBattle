@@ -139,16 +139,15 @@ public sealed class QuestionStream(string ownerId, IReadOnlyList<Question> quest
     /// </summary>
     public int[] ShuffleCurrent(Random random)
     {
-        var question = CurrentQuestion;
-        var count = question.Answers.Count;
-        int[] from; // from[new] = old
+        var count = CurrentQuestion.Answers.Count;
+        int[] order; // order[new] = old
         do
-            from = Enumerable.Range(0, count).OrderBy(_ => random.Next()).ToArray();
-        while (count > 1 && from.Where((old, at) => old == at).Any()); // until none is left where it was
-        _order[_current] = question with { Answers = from.Select(old => question.Answers[old]).ToList(), CorrectIndex = Array.IndexOf(from, question.CorrectIndex) };
+            order = Enumerable.Range(0, count).OrderBy(_ => random.Next()).ToArray();
+        while (count > 1 && order.Where((old, at) => old == at).Any()); // until none is left where it was
+        _order[_current] = CurrentQuestion.WithAnswersInOrder(order);
         var moved = new int[count];
         for (var at = 0; at < count; at++)
-            moved[from[at]] = at;
+            moved[order[at]] = at;
         return moved;
     }
 

@@ -61,6 +61,7 @@ public sealed class DungeonRun
     private readonly Querie? _querie; // null with no lines: he says nothing at the stations
     private readonly Dictionary<string, string> _names = new();       // by answer owner: the player's (or 2v2 team's) name
     private readonly Dictionary<string, string> _partyNames = new();  // by party: the team's name, or the solo player's
+    private readonly List<Regroup> _regroups = [];                     // parties waiting for each other now (see Regroup)
 
     /// <param name="streams">The match's question streams, by answer owner. Downed adventurers' buttons are
     /// dead through their stream's lockout, so reviving someone ends it. Their first questions are picked here,
@@ -133,17 +134,11 @@ public sealed class DungeonRun
 
     /// <summary>
     /// The difficulty of the question an adventurer moves on to after an answer (or the hourglass running out): a hard one
-    /// when a rival's Cursed Question is waiting for it (marked as cursed), otherwise their floor's mix (<see cref="NextDifficulty"/>).
-    /// Asked just before the answer is recorded, so the question it's for is the next number.
+    /// when a rival's Cursed Question is waiting for it (<see cref="Adventurer.CursedQuestion"/>), otherwise their floor's mix
+    /// (<see cref="NextDifficulty"/>). Asked just before the answer is recorded, so the question it's for is the next number.
     /// </summary>
-    public Difficulty? DifficultyAfterAnswer(string ownerId)
-    {
-        var adventurer = _adventurers[ownerId];
-        if (!adventurer.CursePending)
-            return NextDifficulty(ownerId);
-        adventurer.Cursed(_streams[ownerId].CurrentNumber + 1);
-        return Difficulty.Hard;
-    }
+    public Difficulty? DifficultyAfterAnswer(string ownerId) =>
+        _adventurers[ownerId].CursedQuestion == _streams[ownerId].CurrentNumber + 1 ? Difficulty.Hard : NextDifficulty(ownerId);
 
     public IReadOnlyCollection<Delve> Delves => _delves.Values;
     public IReadOnlyCollection<Adventurer> Adventurers => _adventurers.Values;
@@ -442,25 +437,28 @@ public sealed class DungeonRun
             return;
 
         var regroup = new Regroup(partyId, _delves[partyId].Floor, after, members.Select(m => m.OwnerId).ToList(), now);
+        _regroups.Add(regroup);
         foreach (var member in members)
         {
-            var busy = member.IsChoosing || member.Minigame != null || member.Fork != null;
-            member.JoinRegroup(regroup, busy ? null : waitingFrom ?? now);
+            member.JoinRegroup(regroup);
+            if (!member.IsBusy)
+                member.WaitFrom(waitingFrom ?? now);
             member.StopHourglass();
         }
     }
 
     /// <summary>
     /// Someone in a regroup is done with their part (their mini game's over, or they've picked their reward): they wait from
-    /// <paramref name="afterSeconds"/> from now (a pick's own moment plays first), and once everyone in it is done the party
+    /// <paramref name="waitsFrom"/> (after a pick, once its own moment has played), and once everyone in it is done the party
     /// goes on together then.
     /// </summary>
-    private void DoneInRegroup(Adventurer member, Regroup regroup, DateTimeOffset now, double afterSeconds = 0)
+    private void DoneInRegroup(Adventurer member, DateTimeOffset waitsFrom)
     {
-        member.WaitFrom(now + TimeSpan.FromSeconds(afterSeconds));
+        var regroup = member.Regroup!;
+        member.WaitFrom(waitsFrom);
         if (regroup.ArrivesAt != null || MembersOf(regroup).Any(a => !a.IsWaitingForParty))
             return; // someone's still busy: this one waits with the others
-        regroup.Ready(now + TimeSpan.FromSeconds(afterSeconds));
+        regroup.Ready(waitsFrom);
     }
 
     /// <summary>
@@ -468,15 +466,19 @@ public sealed class DungeonRun
     /// moment: after a floor's rewards they arrive on the next floor (the game's opening again; their questions wait for it
     /// to end), after a fork's room the boss makes its entrance (<paramref name="bossEntrances"/>; its questions as that
     /// ends), and after a mini game they're straight back to the next monster. Then everyone in them is back in the fight,
-    /// with a fresh hourglass (<paramref name="back"/>).
+    /// with a fresh hourglass. Returns whether anything changed.
     /// </summary>
-    public void RegroupsDue(DateTimeOffset now, out IReadOnlyList<Regroup> arrived, out IReadOnlyList<Adventurer> back,
-        out IReadOnlyList<Adventurer> bossEntrances)
+    public bool RegroupsDue(DateTimeOffset now, out IReadOnlyList<Regroup> arrived, out IReadOnlyList<Adventurer> bossEntrances)
     {
+        arrived = [];
+        bossEntrances = [];
+        if (_regroups.Count == 0)
+            return false;
+
         var arrivedNow = new List<Regroup>();
-        var backNow = new List<Adventurer>();
         var entrances = new List<Adventurer>();
-        foreach (var regroup in _adventurers.Values.Select(a => a.Regroup).OfType<Regroup>().Distinct().ToList())
+        var changed = false;
+        foreach (var regroup in _regroups.ToList())
         {
             if (!regroup.Arrived && regroup.ArrivesAt is { } arrivesAt && now >= arrivesAt)
             {
@@ -500,6 +502,7 @@ public sealed class DungeonRun
                     }
                 }
                 arrivedNow.Add(regroup);
+                changed = true;
             }
             if (regroup.EndsAt is not { } endsAt || now < endsAt)
                 continue;
@@ -508,16 +511,17 @@ public sealed class DungeonRun
             {
                 member.LeaveRegroup();
                 AfterTurn(_streams[member.OwnerId], now);
-                backNow.Add(member);
             }
+            _regroups.Remove(regroup);
+            changed = true;
         }
         arrived = arrivedNow;
-        back = backNow;
         bossEntrances = entrances;
+        return changed;
     }
 
     /// <summary>Everyone still in a regroup (a member is only ever in their own party's).</summary>
-    private IEnumerable<Adventurer> MembersOf(Regroup regroup) =>
+    private List<Adventurer> MembersOf(Regroup regroup) =>
         regroup.Members.Select(id => _adventurers[id]).Where(a => a.Regroup == regroup).ToList();
 
     /// <summary>Puts <see cref="RewardSettings.Choices"/> random rewards in front of an adventurer, the cards up from <paramref name="opensAt"/>.</summary>
@@ -552,8 +556,8 @@ public sealed class DungeonRun
         stream.Start(now + TimeSpan.FromSeconds(Rewards.BeatSeconds)); // the question they were on comes back, fresh
         // In a regrouping party it waits (they're still away) until everyone's done: the party goes on together, once this
         // pick's own moment has played.
-        if (adventurer.Regroup is { } regroup)
-            DoneInRegroup(adventurer, regroup, now, Rewards.BeatSeconds);
+        if (adventurer.Regroup != null)
+            DoneInRegroup(adventurer, now + TimeSpan.FromSeconds(Rewards.BeatSeconds));
         AfterTurn(stream, now);
         return (taken, seconds);
     }
@@ -801,12 +805,12 @@ public sealed class DungeonRun
             var stream = _streams[adventurer.OwnerId];
             // In a party: any reward won is picked now, then they wait for the rest (DungeonRun.RegroupsDue sends them all
             // on together: the boss's entrance after a fork's room, or the next monster).
-            if (adventurer.Regroup is { } regroup)
+            if (adventurer.Regroup != null)
             {
                 if (earnsReward)
                     OfferRewardsTo(adventurer, DelveOf(adventurer).Floor, now, forMinigame: true);
                 else
-                    DoneInRegroup(adventurer, regroup, now);
+                    DoneInRegroup(adventurer, now);
                 continue;
             }
             // The room behind a fork's door: the boss is next, and it hasn't been seen yet. Its entrance plays first.
@@ -1155,7 +1159,7 @@ public sealed class DungeonRun
                 friend.AnswerFor(ownerId);
                 friend.StopHourglass(); // their own question waits while they help
                 return adventurer.RecordPowerUp(powerUp, friend.OwnerId, 0, revived: false);
-            case PowerUp.FogBomb or PowerUp.TinyHourglass or PowerUp.ShuffleHex or PowerUp.CursedQuestion:
+            case var aimed when aimed.IsAimedAtRival():
             {
                 // The rival's Shield soaks it; their Mirror Shield sends it back to land on the thrower.
                 var outcome = rival!.MeetSabotage(powerUp, ownerId, now);
@@ -1220,12 +1224,14 @@ public sealed class DungeonRun
                 victim.Cursed(stream.CurrentNumber);
                 break;
             case PowerUp.CursedQuestion:
-                victim.CurseNext();
+                victim.Cursed(stream.CurrentNumber + 1);
                 break;
-            default: // a Fog Bomb
+            case PowerUp.FogBomb:
                 var from = shownAt > now ? shownAt : now;
                 victim.Fog(from, from + TimeSpan.FromSeconds(_settings.FogBombSeconds));
                 break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(powerUp), powerUp, "Not one aimed at a rival.");
         }
     }
 
@@ -1479,24 +1485,26 @@ public sealed class DungeonRun
     /// </summary>
     public IReadOnlyList<Quip> CommentateWaits(DateTimeOffset now)
     {
-        if (_querie == null)
+        if (_querie == null || _regroups.Count == 0)
             return [];
-        var quips = new List<Quip>();
+        List<Quip>? quips = null;
         var after = TimeSpan.FromSeconds(_settings.Querie.WaitQuipAfterSeconds);
-        foreach (var waiter in _adventurers.Values.Where(a => a.IsWaitingForParty && a.Regroup!.ArrivesAt == null && now >= a.WaitingSince + after))
+        foreach (var waiter in _regroups.Where(r => r.ArrivesAt == null).SelectMany(MembersOf))
         {
-            var busy = MembersOf(waiter.Regroup!).Where(a => !a.IsWaitingForParty).ToList();
+            var first = !(waiter.LastQuip?.At >= waiter.WaitingSince); // nothing said to them yet this wait
+            if (!waiter.IsWaitingForParty || !(now >= waiter.WaitingSince + after) || !_querie.WaitRemarkDue(waiter.OwnerId, first, now))
+                continue;
+            var busy = MembersOf(waiter.Regroup!).Where(a => a.IsBusy).ToList();
             // Still playing beats still picking (it'll take longer); name only the ones doing that.
             var playing = busy.Any(a => a.Minigame != null);
             var names = busy.Where(a => (a.Minigame != null) == playing).Select(a => _names.GetValueOrDefault(a.OwnerId, a.OwnerId)).ToList();
-            var first = !(waiter.LastQuip?.At >= waiter.WaitingSince); // nothing said to them yet this wait
-            if (_querie.ReactToWait(waiter.OwnerId, names, playing, first, now) is { } quip)
+            if (_querie.ReactToWait(waiter.OwnerId, names, playing, now) is { } quip)
             {
                 waiter.Hear(quip);
-                quips.Add(quip);
+                (quips ??= []).Add(quip);
             }
         }
-        return quips;
+        return quips ?? [];
     }
 
     /// <summary>Q.U.E.R.I.E. as the doors of a fork come up (at <paramref name="at"/>): his remark for them, if he has one.</summary>

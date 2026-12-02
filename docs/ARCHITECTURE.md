@@ -356,8 +356,8 @@ The rules:
   own answers and right answer change, so presses, a 50/50's crossed-out answers, which `Adventurer.Hexed` moves with them,
   and every screen agree; `QuestionHexed`, `QuestionView.HexedAtMs` for the swap's animation); a Cursed Question makes
   the next question to come up on their screen a hard one: during a battle beat the one about to come up
-  (`QuestionStream.SwapCurrentFor`), otherwise the one after the one up (`Adventurer.CursePending`, taken by
-  `DungeonRun.DifficultyAfterAnswer` as the answer is recorded), marked by `QuestionView.Cursed`. A Shield soaks any of them (`PowerUpUse.Blocked`, `Adventurer.LastSabotage`); a Mirror Shield
+  (`QuestionStream.SwapCurrentFor`), otherwise the one after the one up (`Adventurer.CursedQuestion` is that number either way;
+  `DungeonRun.DifficultyAfterAnswer` picks a hard one for it as the answer is recorded), marked by `QuestionView.Cursed`. A Shield soaks any of them (`PowerUpUse.Blocked`, `Adventurer.LastSabotage`); a Mirror Shield
   sends it back to land on the thrower (`Adventurer.MeetSabotage`, `PowerUpUse.Reflected`, `Sabotage.Reflected` on the
   rival and `Bounced` on the thrower; a bounced one lands whatever the thrower has up). The target's
   screen pops, the main screen shows a banner and the Host comments. With nobody to call or aim at, it stays in hand.
@@ -539,9 +539,9 @@ moments; in the pop quiz every wrong answer, with `{answer}` the right one, and 
 potato has its own opening, its blast, and the others' escape, with `{holder}` who it went off on; each special room has
 its own opening, the trap a line now and then as it springs, High Stakes one for each way it ends; the doors of a fork
 get one as they come up, `DungeonRun.CommentateFork`; on a party's waiting screen, the tick's `DungeonRun.CommentateWaits`
-asks `Querie.ReactToWait` for everyone waiting `WaitQuipAfterSeconds` (from `Adventurer.WaitingSince`), then every
+asks `Querie.WaitRemarkDue`, then `ReactToWait`, for everyone waiting `WaitQuipAfterSeconds` (from `Adventurer.WaitingSince`), then every
 `WaitQuipEverySeconds`: `WaitingOnPick` or `WaitingOnPlay`, `{name}` whoever they're waiting for, "Bob and Cat" for two;
-the station drops one of those once the party's gone on). The
+once they've stopped waiting `SnapshotBuilder` stops sending one of those). The
 station shows it in the mini game's own slot (`.dg-mg-querie`, a fixed height so the game never moves), over the intro
 and result veils. Lines are content in `config/querie.json`, loaded at startup by
 `Server/Game/QuerieContent.cs` as `QuerieLines` (a missing file: he keeps quiet; tests pass `querie:` to hear him).
