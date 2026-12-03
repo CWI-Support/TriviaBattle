@@ -370,10 +370,11 @@ public sealed class MatchEngine
             return PlayMinigame(stream.OwnerId, press); // between two rooms: the buttons play the mini game (the action button too)
         if (adventurer is { IsWaitingForParty: true })
             return NothingHappened; // waiting for teammates to finish (a mini game, a reward to pick): the party goes on together
+        // After a boss: the answer buttons pick a reward. The action button picks nothing: their power-up waits for the fight.
+        if (adventurer is { IsChoosing: true })
+            return ChooseReward(stream.OwnerId, press.AnswerIndex, now);
         if (press.IsAction)
             return UsePowerUp(stream.OwnerId, now);
-        if (adventurer is { IsChoosing: true })
-            return ChooseReward(stream.OwnerId, press.AnswerIndex, now); // after a boss: the answer buttons pick a reward
 
         // Phone a Friend: a teammate's question is up on their screen (theirs waits), and their answer buttons answer
         // it for them: it's the teammate's answer, scored as theirs (the hit is the caller's).

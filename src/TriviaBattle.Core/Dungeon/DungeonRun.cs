@@ -968,8 +968,9 @@ public sealed class DungeonRun
         foreach (var delve in _delves.Values.Where(d => !IsDone(d.PartyId))) // a side whose time is up is done: no more poison
         {
             // Nobody in the room (all off at a mini game, or picking a reward: their clock's stopped too): it waits for
-            // them, rather than killing monsters nobody sees die.
-            if (PartyOf(delve.PartyId).All(a => a.IsAway))
+            // them, rather than killing monsters nobody sees die. A teammate out of lives never goes off with them, so
+            // they don't count (a Healer's killing blow poisons the next monster, then the party can go off at once).
+            if (PartyOf(delve.PartyId).Where(a => !a.IsOut).All(a => a.IsAway))
             {
                 delve.HoldPoison(now + tick);
                 continue;

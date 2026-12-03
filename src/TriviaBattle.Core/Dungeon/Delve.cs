@@ -256,10 +256,6 @@ public sealed class Delve
     }
 
     /// <summary>
-    /// The poison does its damage: every stack, every tick that's due (one per <paramref name="tickSeconds"/>).
-    /// Returns the damage done (0 = nothing changed), and the hit if it killed the monster in front.
-    /// </summary>
-    /// <summary>
     /// The poison waits: no monster here takes its next bite before <paramref name="nextBiteAt"/> (while play's paused,
     /// or the whole party is away from the room).
     /// </summary>
@@ -269,6 +265,10 @@ public sealed class Delve
             foe.PoisonNotBefore(nextBiteAt);
     }
 
+    /// <summary>
+    /// The poison does its damage: every stack, every tick that's due (one per <paramref name="tickSeconds"/>).
+    /// Returns the damage done (0 = nothing changed), and the hit if it killed the monster in front.
+    /// </summary>
     public (int Damage, DealtHit? Kill) PoisonTick(DateTimeOffset now, int damagePerStack, double tickSeconds)
     {
         var total = 0;

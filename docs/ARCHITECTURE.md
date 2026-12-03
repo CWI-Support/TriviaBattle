@@ -212,7 +212,8 @@ The rules:
   `MatchEngine` calls `DungeonRun.OpenRewards`: each party member at or over `Accuracy` gets a `RewardOffer` of
   `Choices` random rewards (`RewardOffered`), opening when the boss's death beat ends. While `Adventurer.IsChoosing`
   their hourglass is stopped (`StartHourglass` won't run it), the snapshot has no question but `YouView.Reward`, and
-  `HandlePress` sends answer buttons to `ChooseReward` (after `PickDelaySeconds`); at `EndsAt` the tick picks one at
+  `HandlePress` sends answer buttons to `ChooseReward` (after `PickDelaySeconds`; the action button picks nothing and its LED is
+  off: a power-up waits for the fight); at `EndsAt` the tick picks one at
   random. A pick (`RewardChosen`) goes on `Adventurer.Rewards`, and the question comes back after a `reward` beat
   (`RewardSettings.BeatSeconds`: the same cards, from `RewardTaken.Offer`, the one picked lighting up as the others fall
   away, then the reward big). The arcade clock stands still while they choose (see Mini games: `IsAway`, `HoldTheClock`).

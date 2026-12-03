@@ -1,4 +1,5 @@
 using TriviaBattle.Core.Dungeon;
+using TriviaBattle.Core.Input;
 using TriviaBattle.Core.Matches;
 using TriviaBattle.Core.Modes;
 using TriviaBattle.Core.Snapshots;
@@ -102,6 +103,20 @@ public class DungeonRewardTests
         Assert.Empty(match.Press("A1", 0, afterSeconds: 0.5)); // the cards have only just come up
         Assert.Empty(match.Press("A1", 3, afterSeconds: 1));   // D: there are three cards
         Assert.True(match.AdventurerOf("A1").IsChoosing);
+    }
+
+    [Fact]
+    public void The_action_button_does_nothing_while_they_choose_so_their_power_up_waits_for_the_fight()
+    {
+        var match = Match();
+        ClearFloorOne(match);
+        match.Engine.GivePowerUp("A1", PowerUp.Freeze);
+
+        Assert.Empty(match.Press("A1", ButtonPress.Action, afterSeconds: 2));
+
+        var adventurer = match.AdventurerOf("A1");
+        Assert.True(adventurer.IsChoosing);
+        Assert.Equal(PowerUp.Freeze, adventurer.Held);
     }
 
     [Fact]

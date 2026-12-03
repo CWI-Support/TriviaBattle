@@ -83,11 +83,13 @@ public class DungeonOutputTests
     {
         var match = Dungeon.RegroupTests.Party(); // Ann, Bob and Cat
         var coordinator = Watch(match);
-        match.Engine.GivePowerUp("A2", PowerUp.Shield); // Bob holds one: his action button would light
+        match.Engine.GivePowerUp("A1", PowerUp.Shield); // Ann and Bob hold one: their action buttons would light
+        match.Engine.GivePowerUp("A2", PowerUp.Shield);
 
         coordinator.MatchChanged(match.Engine, Dungeon.RegroupTests.AnnClearsFloorOne(match), [match.Engine]);
 
         Assert.All(Leds(10, 11, 12, 13), led => Assert.Equal(LedState.On, led));     // Ann picks hers with A, B, C
+        Assert.Equal(LedState.Off, _output.Leds[26]);                                 // (her power-up waits for the fight)
         Assert.All(Leds(14, 15, 16, 17, 27), led => Assert.Equal(LedState.Off, led)); // Bob waits for her
     }
 

@@ -81,7 +81,8 @@ public class RoomOutputCoordinator(
 
     /// <summary>
     /// On while they could use a power-up (PowerUpFound / PowerUpUsed events bring fresh updates), or while their mini
-    /// game uses it (the chest shuffle's fifth chest, the ring puzzle's next ring). Off once their side's done.
+    /// game uses it (the chest shuffle's fifth chest, the ring puzzle's next ring). Off once their side's done, and while
+    /// they pick a floor reward.
     /// </summary>
     private static LedState ActionLedFor(MatchEngine match, Player player)
     {
@@ -93,6 +94,8 @@ public class RoomOutputCoordinator(
             return LedState.Off; // at a fork before a boss: only A and B (the doors) do anything
         if (adventurer.IsWaitingForParty)
             return LedState.Off; // waiting for teammates to finish (a regroup): nothing to press
+        if (adventurer.IsChoosing)
+            return LedState.Off; // picking a floor reward: the answer buttons pick, the power-up waits for the fight
         if (adventurer.Minigame is { } game)
             return game.UsesActionButton && game.FinishedAt == null ? LedState.On : LedState.Off;
         return adventurer is { Held: not null, IsDowned: false } ? LedState.On : LedState.Off;

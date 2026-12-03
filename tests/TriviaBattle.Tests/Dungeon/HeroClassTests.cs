@@ -28,11 +28,12 @@ public class HeroClassTests
     }
 
     /// <summary>2v2 Combined: Red = A1 + A3 share one monster, each with their own HP.</summary>
-    private static TestMatch Party(Dictionary<string, string> heroes, Action<MatchSettings>? configure = null)
+    private static TestMatch Party(Dictionary<string, string> heroes, Action<MatchSettings>? configure = null, DungeonMap? dungeon = null,
+        bool rewards = false)
     {
         var settings = new MatchSettings { Format = GameFormat.Dungeon, MatchSeconds = 300, LockoutSeconds = 1 };
         configure?.Invoke(settings);
-        var match = new TestMatch(GameModeKind.TeamCombinedScore, settings, heroes: heroes);
+        var match = new TestMatch(GameModeKind.TeamCombinedScore, settings, heroes: heroes, dungeon: dungeon, rewards: rewards);
         match.StartPlaying();
         return match;
     }
@@ -246,6 +247,37 @@ public class HeroClassTests
         Assert.Equal((1, 2), (match.DelveOf("A1").Floor, match.DelveOf("A1").Encounter.Room)); // the next rat is up
         Assert.Equal(0, match.DelveOf("A1").Foes[0].PoisonStacks);                              // and it's not poisoned
         Assert.Equal(score, match.ScoreOf("A1"));
+    }
+
+    /// <summary>Floor 1: a rat that any hit kills and whose bite downs anyone; floor 2: an ogre with lots of HP and a soft bite.</summary>
+    private static readonly DungeonMap RatThenOgre = new(
+        [new DepthDef("d", "Depth", [new FloorDef(["rat"]), new FloorDef(["ogre"])])],
+        [
+            new MonsterDef("rat", "Rat", "rat", Hp: 1, Damage: 1000, AttackSeconds: 10),
+            new MonsterDef("ogre", "Ogre", "ogre", Hp: 1000, Damage: 1, AttackSeconds: 10),
+        ]);
+
+    [Fact]
+    public void The_poison_waits_while_everyone_still_playing_is_away_even_with_a_teammate_out_of_lives()
+    {
+        var match = Party(new() { ["A1"] = "healer", ["A3"] = "rogue" }, s => s.Dungeon.Lives = 1, dungeon: RatThenOgre, rewards: true);
+        match.Press("A3", 1); // Cat's miss: the rat's bite takes her last life
+        Assert.True(match.AdventurerOf("A3").IsOut);
+
+        match.Press("A1", 0); // Ann's fast kill clears floor 1 and poisons the ogre up next; she earned a reward
+        var ann = match.AdventurerOf("A1");
+        Assert.True(ann.IsChoosing);
+        Assert.Equal(1, match.DelveOf("A1").Foes[0].PoisonStacks);
+        var hp = match.DelveOf("A1").MonsterHp;
+
+        var whilePicking = match.Wait(6);
+
+        Assert.Empty(whilePicking.OfType<MonsterPoisoned>()); // nobody's in the room to see it bite
+        Assert.Equal(hp, match.DelveOf("A1").MonsterHp);
+
+        match.Press("A1", 0, afterSeconds: 0.5); // she picks, and once she's back the poison bites again
+        match.Wait(6);
+        Assert.True(match.DelveOf("A1").MonsterHp < hp);
     }
 
     [Fact]
